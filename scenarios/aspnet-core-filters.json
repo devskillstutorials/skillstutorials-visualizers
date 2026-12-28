@@ -1,0 +1,507 @@
+{
+  "id": "aspnet-core-filters",
+  "category": "ASP.NET Core Pipeline",
+  "posterTheme": "theme-cyan",
+  "badge": "INTERACTIVE",
+  "title": "ASP.NET Core Filters Execution Flow",
+  "shortTitle": "ASP.NET Core Filters",
+  "summary": "Explore the MVC filter pipeline, including authorization, resource, action and result filters, with exception filters shown on the exception path.",
+  "nodes": [
+    {
+      "id": "request",
+      "label": "HTTP Request",
+      "description": "Enters MVC"
+    },
+    {
+      "id": "routing",
+      "label": "Endpoint Routing",
+      "description": "Selects MVC action"
+    },
+    {
+      "id": "authorization",
+      "label": "Authorization Filter",
+      "description": "Checks access"
+    },
+    {
+      "id": "resource-before",
+      "label": "Resource Filter",
+      "description": "Runs before model binding"
+    },
+    {
+      "id": "binding",
+      "label": "Model Binding",
+      "description": "Binds action arguments"
+    },
+    {
+      "id": "action-before",
+      "label": "Action Filter Before",
+      "description": "Runs before action"
+    },
+    {
+      "id": "controller",
+      "label": "Controller Action",
+      "description": "Executes action"
+    },
+    {
+      "id": "action-after",
+      "label": "Action Filter After",
+      "description": "Runs after action"
+    },
+    {
+      "id": "result-before",
+      "label": "Result Filter Before",
+      "description": "Runs before result"
+    },
+    {
+      "id": "result",
+      "label": "Result Execution",
+      "description": "Executes IActionResult"
+    },
+    {
+      "id": "result-after",
+      "label": "Result Filter After",
+      "description": "Runs after result"
+    },
+    {
+      "id": "resource-after",
+      "label": "Resource Filter After",
+      "description": "Completes resource filter"
+    },
+    {
+      "id": "exception",
+      "label": "Exception Filter",
+      "description": "Handles action exceptions"
+    },
+    {
+      "id": "response",
+      "label": "HTTP Response",
+      "description": "Returns result"
+    }
+  ],
+  "steps": [
+    {
+      "id": "request",
+      "title": "Request reaches MVC",
+      "activeNode": "request",
+      "explanation": "The HTTP request enters the ASP.NET Core pipeline and is routed to an MVC endpoint.",
+      "code": "GET /api/products/42 HTTP/1.1\nHost: localhost:5001",
+      "activeLines": [
+        1,
+        2
+      ],
+      "output": "MVC request received",
+      "variables": [
+        {
+          "name": "Path",
+          "value": "/api/products/42",
+          "type": "PathString"
+        },
+        {
+          "name": "Method",
+          "value": "GET",
+          "type": "string"
+        }
+      ],
+      "events": [
+        {
+          "label": "Request entered MVC pipeline",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "routing",
+      "title": "Endpoint routing selects action",
+      "activeNode": "routing",
+      "explanation": "Endpoint routing selects the MVC action and makes its endpoint metadata available to the MVC pipeline.",
+      "code": "[HttpGet(\"{id:int}\")]\npublic IActionResult Get(int id)\n{\n    return Ok(id);\n}",
+      "activeLines": [
+        1,
+        2,
+        3,
+        5
+      ],
+      "output": "Selected action: ProductsController.Get",
+      "variables": [
+        {
+          "name": "Endpoint",
+          "value": "ProductsController.Get",
+          "type": "Endpoint"
+        }
+      ],
+      "events": [
+        {
+          "label": "MVC action selected",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "authorization",
+      "title": "Authorization filters execute",
+      "activeNode": "authorization",
+      "explanation": "An IAuthorizationFilter runs first in the MVC filter pipeline and can short-circuit it. With endpoint routing, the [Authorize] attribute is enforced by authorization middleware instead.",
+      "code": "public sealed class SalesOnlyFilter : IAuthorizationFilter\n{\n    public void OnAuthorization(AuthorizationFilterContext context)\n    {\n        if (!context.HttpContext.User.HasClaim(\"department\", \"sales\"))\n            context.Result = new ForbidResult();\n    }\n}",
+      "activeLines": [
+        1,
+        3,
+        5,
+        6
+      ],
+      "output": "Authorization requirement evaluated\nAccess granted",
+      "variables": [
+        {
+          "name": "IsAuthenticated",
+          "value": "true",
+          "type": "bool"
+        },
+        {
+          "name": "Access",
+          "value": "Granted",
+          "type": "result"
+        }
+      ],
+      "events": [
+        {
+          "label": "Authorization filter completed",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "resource-before",
+      "title": "Resource filter runs before model binding",
+      "activeNode": "resource-before",
+      "explanation": "Resource filters execute after authorization and before model binding. They can short-circuit the rest of the MVC pipeline.",
+      "code": "public class AuditResourceFilter : IResourceFilter\n{\n    public void OnResourceExecuting(\n        ResourceExecutingContext context)\n    {\n        // Before model binding\n    }\n}",
+      "activeLines": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "output": "Resource filter: OnResourceExecuting",
+      "variables": [
+        {
+          "name": "ResourceFilter",
+          "value": "Started",
+          "type": "state"
+        },
+        {
+          "name": "ModelBindingStarted",
+          "value": "false",
+          "type": "bool"
+        }
+      ],
+      "events": [
+        {
+          "label": "Resource filter before execution",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "binding",
+      "title": "Model binding and validation execute",
+      "activeNode": "binding",
+      "explanation": "MVC binds request data to action parameters and models, then performs validation before invoking the action.",
+      "code": "public IActionResult Get([FromRoute] int id)\n{\n    // id is bound from route data\n}",
+      "activeLines": [
+        1,
+        3
+      ],
+      "output": "Route id = 42\nModelState.IsValid = true",
+      "variables": [
+        {
+          "name": "id",
+          "value": "42",
+          "type": "int"
+        },
+        {
+          "name": "ModelState.IsValid",
+          "value": "true",
+          "type": "bool"
+        }
+      ],
+      "events": [
+        {
+          "label": "Model binding completed",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "action-before",
+      "title": "Action filter executes before action",
+      "activeNode": "action-before",
+      "explanation": "Action filters wrap action execution. OnActionExecuting runs immediately before the controller action.",
+      "code": "public void OnActionExecuting(\n    ActionExecutingContext context)\n{\n    // Before controller action\n    var actionName = context.ActionDescriptor.DisplayName;\n}",
+      "activeLines": [
+        1,
+        2,
+        4,
+        5
+      ],
+      "output": "OnActionExecuting completed",
+      "variables": [
+        {
+          "name": "ActionFilter",
+          "value": "Before",
+          "type": "state"
+        },
+        {
+          "name": "ActionArguments",
+          "value": "Available",
+          "type": "collection"
+        }
+      ],
+      "events": [
+        {
+          "label": "Action filter before execution",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "controller",
+      "title": "Controller action executes",
+      "activeNode": "controller",
+      "explanation": "The controller action runs using the bound parameters and can return an IActionResult.",
+      "code": "public IActionResult Get(int id)\n{\n    var product = _products.GetById(id);\n    return Ok(product);\n}",
+      "activeLines": [
+        1,
+        2,
+        3,
+        4
+      ],
+      "output": "Controller action returned OkObjectResult",
+      "variables": [
+        {
+          "name": "id",
+          "value": "42",
+          "type": "int"
+        },
+        {
+          "name": "ActionResult",
+          "value": "OkObjectResult",
+          "type": "IActionResult"
+        }
+      ],
+      "events": [
+        {
+          "label": "Controller action completed",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "action-after",
+      "title": "Action filter executes after action",
+      "activeNode": "action-after",
+      "explanation": "After the action returns, the action filter's OnActionExecuted callback runs and can inspect the action result.",
+      "code": "public void OnActionExecuted(\n    ActionExecutedContext context)\n{\n    var result = context.Result;\n    // After controller action\n}",
+      "activeLines": [
+        1,
+        2,
+        4,
+        5
+      ],
+      "output": "OnActionExecuted completed",
+      "variables": [
+        {
+          "name": "ActionFilter",
+          "value": "Completed",
+          "type": "state"
+        },
+        {
+          "name": "Result",
+          "value": "OkObjectResult",
+          "type": "IActionResult"
+        }
+      ],
+      "events": [
+        {
+          "label": "Action filter after execution",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "result-before",
+      "title": "Result filter executes before result",
+      "activeNode": "result-before",
+      "explanation": "Result filters wrap execution of the action result. OnResultExecuting runs before the result is executed.",
+      "code": "public void OnResultExecuting(\n    ResultExecutingContext context)\n{\n    // Before result execution\n}",
+      "activeLines": [
+        1,
+        2,
+        4
+      ],
+      "output": "OnResultExecuting completed",
+      "variables": [
+        {
+          "name": "ResultFilter",
+          "value": "Before",
+          "type": "state"
+        },
+        {
+          "name": "ResultType",
+          "value": "OkObjectResult",
+          "type": "string"
+        }
+      ],
+      "events": [
+        {
+          "label": "Result filter before execution",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "result-execution",
+      "title": "Action result is executed",
+      "activeNode": "result",
+      "explanation": "MVC executes the selected result. For OkObjectResult, the configured output formatter serializes the object and produces the response.",
+      "code": "return Ok(new ProductDto\n{\n    Id = 42,\n    Name = \"Keyboard\"\n});",
+      "activeLines": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "output": "Result executed\nHTTP status: 200 OK",
+      "variables": [
+        {
+          "name": "StatusCode",
+          "value": "200",
+          "type": "int"
+        },
+        {
+          "name": "ContentType",
+          "value": "application/json",
+          "type": "string"
+        }
+      ],
+      "events": [
+        {
+          "label": "Action result executed",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "result-after",
+      "title": "Result filter completes",
+      "activeNode": "result-after",
+      "explanation": "After result execution, OnResultExecuted runs. Result filters can inspect the result execution context.",
+      "code": "public void OnResultExecuted(\n    ResultExecutedContext context)\n{\n    // After result execution\n}",
+      "activeLines": [
+        1,
+        2,
+        4
+      ],
+      "output": "OnResultExecuted completed",
+      "variables": [
+        {
+          "name": "ResultFilter",
+          "value": "Completed",
+          "type": "state"
+        }
+      ],
+      "events": [
+        {
+          "label": "Result filter after execution",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "resource-after",
+      "title": "Resource filter completes",
+      "activeNode": "resource-after",
+      "explanation": "Control returns to the resource filter after the inner MVC pipeline completes. OnResourceExecuted runs as the resource filter unwinds.",
+      "code": "public void OnResourceExecuted(\n    ResourceExecutedContext context)\n{\n    // After inner MVC pipeline\n}",
+      "activeLines": [
+        1,
+        2,
+        4
+      ],
+      "output": "Resource filter completed",
+      "variables": [
+        {
+          "name": "ResourceFilter",
+          "value": "Completed",
+          "type": "state"
+        }
+      ],
+      "events": [
+        {
+          "label": "Resource filter after execution",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "exception-path",
+      "title": "Alternate path: an exception filter handles a failure",
+      "activeNode": "exception",
+      "explanation": "This runs only if controller creation, model binding, an action filter or the action throws. It does not catch exceptions from result execution.",
+      "code": "public sealed class ApiExceptionFilter : IExceptionFilter\n{\n    public void OnException(ExceptionContext context)\n    {\n        context.Result = new ObjectResult(new ProblemDetails { Status = 500 })\n        { StatusCode = 500 };\n        context.ExceptionHandled = true;\n    }\n}",
+      "output": "Exception path only: ProblemDetails with status 500",
+      "variables": [
+        {
+          "name": "ExceptionHandled",
+          "value": "true",
+          "type": "bool"
+        }
+      ],
+      "events": [
+        {
+          "label": "Exception filter path shown",
+          "kind": "success"
+        }
+      ],
+      "activeLines": [
+        1,
+        3,
+        5,
+        6,
+        7
+      ]
+    },
+    {
+      "id": "response",
+      "title": "HTTP response returns to client",
+      "activeNode": "response",
+      "explanation": "The completed MVC result is returned through the ASP.NET Core middleware pipeline to the client.",
+      "code": "HTTP/1.1 200 OK\nContent-Type: application/json\n\n{\"id\":42,\"name\":\"Keyboard\"}",
+      "activeLines": [
+        1,
+        2,
+        4
+      ],
+      "output": "HTTP 200 OK\nJSON response delivered",
+      "variables": [
+        {
+          "name": "StatusCode",
+          "value": "200",
+          "type": "int"
+        },
+        {
+          "name": "Response",
+          "value": "Completed",
+          "type": "state"
+        }
+      ],
+      "events": [
+        {
+          "label": "Client receives response",
+          "kind": "success"
+        }
+      ]
+    }
+  ]
+}

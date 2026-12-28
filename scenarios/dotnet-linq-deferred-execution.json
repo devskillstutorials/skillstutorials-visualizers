@@ -1,0 +1,231 @@
+{
+  "id": "dotnet-linq-deferred-execution",
+  "category": "C# and .NET Internals",
+  "posterTheme": "theme-green",
+  "badge": "INTERACTIVE",
+  "title": "LINQ Deferred Execution",
+  "shortTitle": "LINQ Deferred Execution",
+  "summary": "Follow query construction, operator composition, enumeration and materialization in LINQ to Objects.",
+  "nodes": [
+    {
+      "id": "source",
+      "label": "Data Source",
+      "description": "Provides input sequence"
+    },
+    {
+      "id": "query",
+      "label": "Query Definition",
+      "description": "Builds LINQ pipeline"
+    },
+    {
+      "id": "operators",
+      "label": "LINQ Operators",
+      "description": "Filters and projects values"
+    },
+    {
+      "id": "enumerator",
+      "label": "Enumerator",
+      "description": "Requests sequence values"
+    },
+    {
+      "id": "execute",
+      "label": "Deferred Execution",
+      "description": "Runs during iteration"
+    },
+    {
+      "id": "materialize",
+      "label": "Materialization",
+      "description": "Creates a result collection"
+    }
+  ],
+  "steps": [
+    {
+      "id": "source",
+      "title": "In-memory source sequence is created",
+      "activeNode": "source",
+      "explanation": "The source is an in-memory collection that LINQ to Objects can enumerate.",
+      "code": "var numbers = new List<int>\n{\n    1, 2, 3, 4, 5, 6\n};",
+      "activeLines": [
+        1,
+        2,
+        3,
+        4
+      ],
+      "output": "Source contains six numbers",
+      "variables": [
+        {
+          "name": "Count",
+          "value": "6",
+          "type": "int"
+        },
+        {
+          "name": "Values",
+          "value": "1, 2, 3, 4, 5, 6",
+          "type": "List<int>"
+        }
+      ],
+      "events": [
+        {
+          "label": "Source sequence ready",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "query",
+      "title": "LINQ query is defined",
+      "activeNode": "query",
+      "explanation": "For standard LINQ to Objects Where, assigning the query variable creates a pipeline; it does not run the predicate yet.",
+      "code": "var query = numbers.Where(n => n > 3);\nConsole.WriteLine(\"Query defined\");",
+      "activeLines": [
+        1,
+        2
+      ],
+      "output": "Query defined",
+      "variables": [
+        {
+          "name": "query",
+          "value": "IEnumerable<int>",
+          "type": "sequence"
+        },
+        {
+          "name": "PredicateCalls",
+          "value": "0",
+          "type": "illustrative count"
+        }
+      ],
+      "events": [
+        {
+          "label": "Deferred query constructed",
+          "kind": "info"
+        }
+      ]
+    },
+    {
+      "id": "operators",
+      "title": "Operators extend the query pipeline",
+      "activeNode": "operators",
+      "explanation": "Deferred operators such as Select can be composed with Where. The pipeline describes transformations to perform during enumeration.",
+      "code": "var query = numbers\n    .Where(n => n > 3)\n    .Select(n => n * 10);",
+      "activeLines": [
+        1,
+        2,
+        3
+      ],
+      "output": "Where → Select pipeline prepared",
+      "variables": [
+        {
+          "name": "Operators",
+          "value": "Where, Select",
+          "type": "pipeline"
+        },
+        {
+          "name": "ExecutionStarted",
+          "value": "false",
+          "type": "bool"
+        }
+      ],
+      "events": [
+        {
+          "label": "Query pipeline composed",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "enumerate",
+      "title": "Enumeration requests values",
+      "activeNode": "enumerator",
+      "explanation": "foreach obtains an enumerator and advances it with MoveNext. This starts pulling values through the deferred operators.",
+      "code": "foreach (int value in query)\n{\n    Console.WriteLine(value);\n}",
+      "activeLines": [
+        1,
+        2,
+        3
+      ],
+      "output": "Enumeration started",
+      "variables": [
+        {
+          "name": "Enumerator",
+          "value": "Created",
+          "type": "IEnumerator<int>"
+        },
+        {
+          "name": "MoveNext",
+          "value": "Called",
+          "type": "operation"
+        }
+      ],
+      "events": [
+        {
+          "label": "Sequence enumeration started",
+          "kind": "info"
+        }
+      ]
+    },
+    {
+      "id": "execute",
+      "title": "Deferred operators execute as values are pulled",
+      "activeNode": "execute",
+      "explanation": "Where evaluates each source value as the iterator advances. Values passing the predicate are sent to Select for projection.",
+      "code": "numbers\n    .Where(n => n > 3)\n    .Select(n => n * 10);\n// Output during enumeration: 40, 50, 60",
+      "activeLines": [
+        1,
+        2,
+        3,
+        4
+      ],
+      "output": "40\n50\n60",
+      "variables": [
+        {
+          "name": "Filtered",
+          "value": "4, 5, 6",
+          "type": "sequence"
+        },
+        {
+          "name": "Projected",
+          "value": "40, 50, 60",
+          "type": "sequence"
+        }
+      ],
+      "events": [
+        {
+          "label": "LINQ pipeline evaluated",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "materialize",
+      "title": "ToList forces execution and stores results",
+      "activeNode": "materialize",
+      "explanation": "ToList enumerates the query immediately and stores results in a List<T>. Re-enumerating a deferred query can run its operators again.",
+      "code": "List<int> results = numbers\n    .Where(n => n > 3)\n    .Select(n => n * 10)\n    .ToList();",
+      "activeLines": [
+        1,
+        2,
+        3,
+        4
+      ],
+      "output": "List: [40, 50, 60]",
+      "variables": [
+        {
+          "name": "results.Count",
+          "value": "3",
+          "type": "int"
+        },
+        {
+          "name": "Materialized",
+          "value": "true",
+          "type": "bool"
+        }
+      ],
+      "events": [
+        {
+          "label": "Query materialized",
+          "kind": "success"
+        }
+      ]
+    }
+  ]
+}

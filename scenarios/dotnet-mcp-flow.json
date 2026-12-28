@@ -1,0 +1,185 @@
+{
+  "id": "dotnet-mcp-flow",
+  "category": ".NET & AI Integration",
+  "posterTheme": "theme-blue",
+  "badge": "INTERACTIVE",
+  "title": "MCP (Model Context Protocol) Client & Server in .NET",
+  "shortTitle": ".NET MCP Flow",
+  "summary": "Trace a .NET host/client connecting to an MCP server over stdio or Streamable HTTP, discovering capabilities, listing tools/resources, and invoking MCP tools.",
+  "nodes": [
+    {
+      "id": "transport",
+      "label": "MCP Transport",
+      "description": "Connects via stdio or Streamable HTTP"
+    },
+    {
+      "id": "handshake",
+      "label": "Discover Capabilities",
+      "description": "Uses server/discover, with legacy fallback"
+    },
+    {
+      "id": "discover",
+      "label": "List Tools & Resources",
+      "description": "Discovers server tools, prompts, and resources"
+    },
+    {
+      "id": "call",
+      "label": "CallTool Request",
+      "description": "Sends JSON-RPC tool invocation with args"
+    },
+    {
+      "id": "result",
+      "label": "Structured Tool Result",
+      "description": "Receives tool output or error payload"
+    }
+  ],
+  "steps": [
+    {
+      "id": "mcp-conn",
+      "title": "Create MCP client transport in .NET",
+      "activeNode": "transport",
+      "explanation": "Configure an MCP client transport using a local child process (stdio) or a remote HTTP endpoint with auth headers.",
+      "code": "var transport = new StdioClientTransport(new StdioClientTransportOptions\n{\n    Name = \"docs-mcp\",\n    Command = \"dotnet\",\n    Arguments = [\"run\", \"--project\", \"./DocsMcpServer\"]\n});",
+      "activeLines": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "output": "StdioClientTransport configured for DocsMcpServer",
+      "variables": [
+        {
+          "name": "TransportType",
+          "value": "Stdio",
+          "type": "string"
+        },
+        {
+          "name": "ServerName",
+          "value": "docs-mcp",
+          "type": "string"
+        }
+      ],
+      "events": [
+        {
+          "label": "MCP transport initialized",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "mcp-init",
+      "title": "Connect and discover server capabilities",
+      "activeNode": "handshake",
+      "explanation": "Since the 2026-07-28 revision there is no initialize handshake: the client can call server/discover and each request carries its protocol version and capabilities. The C# SDK 2.x falls back to the handshake for older servers.",
+      "code": "await using var mcpClient = await McpClient.CreateAsync(transport, cancellationToken: ct);\n// 2026-07-28 servers: server/discover, no handshake\n// Older servers: the SDK falls back to initialize\nConsole.WriteLine(mcpClient.NegotiatedProtocolVersion);",
+      "activeLines": [
+        1,
+        4
+      ],
+      "output": "Connected to MCP server\nProtocol version resolved",
+      "variables": [
+        {
+          "name": "SessionState",
+          "value": "Connected",
+          "type": "state"
+        }
+      ],
+      "events": [
+        {
+          "label": "MCP discovery completed",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "mcp-list",
+      "title": "Discover available tools and resources",
+      "activeNode": "discover",
+      "explanation": "Query the MCP server for exposed tools (and optionally resources or prompts) so the .NET app can register them for model use.",
+      "code": "var tools = await mcpClient.ListToolsAsync(cancellationToken: ct);\nConsole.WriteLine($\"Discovered {tools.Count} MCP tools\");",
+      "activeLines": [
+        1,
+        2
+      ],
+      "output": "Discovered MCP tools (e.g. search_runbooks, get_incident)",
+      "variables": [
+        {
+          "name": "DiscoveryMethod",
+          "value": "ListToolsAsync",
+          "type": "string"
+        }
+      ],
+      "events": [
+        {
+          "label": "MCP tools listed",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "mcp-call",
+      "title": "Invoke a remote MCP tool with arguments",
+      "activeNode": "call",
+      "explanation": "Call a specific tool by name with a dictionary of arguments over the MCP protocol.",
+      "code": "var toolResult = await mcpClient.CallToolAsync(\n    \"search_runbooks\",\n    new Dictionary<string, object?> { [\"topic\"] = \"jwt-rotation\" },\n    cancellationToken: ct);",
+      "activeLines": [
+        1,
+        2,
+        3,
+        4
+      ],
+      "output": "Invoked search_runbooks(topic = \"jwt-rotation\")",
+      "variables": [
+        {
+          "name": "ToolName",
+          "value": "search_runbooks",
+          "type": "string"
+        },
+        {
+          "name": "TopicArg",
+          "value": "jwt-rotation",
+          "type": "string"
+        }
+      ],
+      "events": [
+        {
+          "label": "MCP CallTool sent",
+          "kind": "info"
+        }
+      ]
+    },
+    {
+      "id": "mcp-res",
+      "title": "Read tool content and check error flag",
+      "activeNode": "result",
+      "explanation": "Inspect IsError and extract text/structured content blocks from CallToolResult before passing results to your orchestrator or UI.",
+      "code": "if (toolResult.IsError == true)\n    throw new InvalidOperationException(\"MCP tool reported an error.\");\nvar text = toolResult.Content.OfType<TextContentBlock>().FirstOrDefault()?.Text;",
+      "activeLines": [
+        1,
+        2,
+        3
+      ],
+      "output": "MCP tool returned content cleanly (IsError: false)",
+      "variables": [
+        {
+          "name": "IsError",
+          "value": "false",
+          "type": "bool"
+        },
+        {
+          "name": "ContentExtracted",
+          "value": "true",
+          "type": "bool"
+        }
+      ],
+      "events": [
+        {
+          "label": "MCP tool response processed",
+          "kind": "success"
+        }
+      ]
+    }
+  ]
+}

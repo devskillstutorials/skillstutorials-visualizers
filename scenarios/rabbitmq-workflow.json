@@ -1,0 +1,303 @@
+{
+  "id": "rabbitmq-workflow",
+  "category": "Distributed Systems and Resilience",
+  "posterTheme": "theme-orange",
+  "badge": "INTERACTIVE",
+  "title": "RabbitMQ Workflow",
+  "shortTitle": "RabbitMQ Workflow",
+  "summary": "Visualize a RabbitMQ publisher, exchange, binding, routing key, queue, consumer acknowledgement and dead-letter handling.",
+  "nodes": [
+    {
+      "id": "publisher",
+      "label": "Publisher",
+      "description": "Sends message"
+    },
+    {
+      "id": "exchange",
+      "label": "Exchange",
+      "description": "Receives publication"
+    },
+    {
+      "id": "binding",
+      "label": "Binding",
+      "description": "Connects exchange to queue"
+    },
+    {
+      "id": "queue",
+      "label": "Queue",
+      "description": "Stores routed message"
+    },
+    {
+      "id": "consumer",
+      "label": "Consumer",
+      "description": "Processes delivery"
+    },
+    {
+      "id": "ack",
+      "label": "ACK",
+      "description": "Confirms processing"
+    },
+    {
+      "id": "dlq",
+      "label": "Dead-Letter Queue",
+      "description": "Receives rejected or expired messages"
+    }
+  ],
+  "steps": [
+    {
+      "id": "topology",
+      "title": "Declare exchanges, queues and bindings first",
+      "activeNode": "queue",
+      "explanation": "Declare exchanges, queues, dead-letter configuration and bindings before publishing. The work queue names a dead-letter exchange so rejected messages can be routed for recovery.",
+      "code": "var channel = await connection.CreateChannelAsync();\nawait channel.ExchangeDeclareAsync(\"orders\", ExchangeType.Topic, durable: true);\nawait channel.ExchangeDeclareAsync(\"orders.dlx\", ExchangeType.Fanout, durable: true);\nawait channel.QueueDeclareAsync(\"orders.dlq\", durable: true, exclusive: false, autoDelete: false);\nawait channel.QueueBindAsync(\"orders.dlq\", \"orders.dlx\", routingKey: \"\");\nawait channel.QueueDeclareAsync(\"order-processing\", durable: true, exclusive: false, autoDelete: false,\n    arguments: new Dictionary<string, object?> { [\"x-dead-letter-exchange\"] = \"orders.dlx\" });\nawait channel.QueueBindAsync(\"order-processing\", \"orders\", routingKey: \"order.*\");",
+      "output": "Topology declared",
+      "variables": [
+        {
+          "name": "DeadLetterExchange",
+          "value": "orders.dlx",
+          "type": "name"
+        }
+      ],
+      "events": [
+        {
+          "label": "Topology ready",
+          "kind": "success"
+        }
+      ],
+      "activeLines": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8
+      ]
+    },
+    {
+      "id": "publish",
+      "title": "Publisher sends message with routing key",
+      "activeNode": "publisher",
+      "explanation": "The publisher sends a message to an exchange with a routing key. Publisher confirms can be used to learn whether the broker accepted responsibility for the publication.",
+      "code": "var body = Encoding.UTF8.GetBytes(\"{\\\"orderId\\\":501}\");\nawait channel.BasicPublishAsync(\n    exchange: \"orders\", routingKey: \"order.created\", mandatory: true,\n    basicProperties: new BasicProperties { Persistent = true },\n    body: body);",
+      "activeLines": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "output": "Publication sent to orders exchange",
+      "variables": [
+        {
+          "name": "Exchange",
+          "value": "orders",
+          "type": "name"
+        },
+        {
+          "name": "RoutingKey",
+          "value": "order.created",
+          "type": "string"
+        }
+      ],
+      "events": [
+        {
+          "label": "Publisher sends message with routing key",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "exchange",
+      "title": "Exchange receives the message",
+      "activeNode": "exchange",
+      "explanation": "The exchange routes messages according to its type and configuration. Direct, topic, fanout and headers exchanges use different routing rules.",
+      "code": "// Exchange type: topic\n// Exchange name: orders\n// Incoming routing key: order.created",
+      "activeLines": [
+        1,
+        2,
+        3
+      ],
+      "output": "Exchange evaluates routing rules",
+      "variables": [
+        {
+          "name": "ExchangeType",
+          "value": "topic",
+          "type": "type"
+        },
+        {
+          "name": "RoutingKey",
+          "value": "order.created",
+          "type": "string"
+        }
+      ],
+      "events": [
+        {
+          "label": "Exchange receives the message",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "binding",
+      "title": "Binding determines queue destination",
+      "activeNode": "binding",
+      "explanation": "The binding was created in the topology setup step, before publication. At runtime the exchange evaluates the incoming routing key against this existing binding; do not create the binding after publishing.",
+      "code": "// Existing topology binding:\n// exchange: orders\n// queue: order-processing\n// binding key: order.*\n// Incoming key order.created matches order.*",
+      "activeLines": [
+        1,
+        2,
+        3,
+        4
+      ],
+      "output": "Message matches order.* binding",
+      "variables": [
+        {
+          "name": "BindingKey",
+          "value": "order.*",
+          "type": "pattern"
+        },
+        {
+          "name": "Match",
+          "value": "true",
+          "type": "bool"
+        }
+      ],
+      "events": [
+        {
+          "label": "Binding determines queue destination",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "enqueue",
+      "title": "RabbitMQ places message in queue",
+      "activeNode": "queue",
+      "explanation": "Because the existing binding matches order.created, RabbitMQ routes the publication to order-processing. The queue and dead-letter settings were declared before publishing; routing does not declare the queue again.",
+      "code": "// Routing result (conceptual):\n// exchange: orders\n// routing key: order.created\n// matching binding: order.*\n// destination queue: order-processing",
+      "activeLines": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "output": "Message available in order-processing queue",
+      "variables": [
+        {
+          "name": "Queue",
+          "value": "order-processing",
+          "type": "name"
+        },
+        {
+          "name": "Durable",
+          "value": "true",
+          "type": "bool"
+        }
+      ],
+      "events": [
+        {
+          "label": "RabbitMQ places message in queue",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "consume",
+      "title": "Consumer receives delivery",
+      "activeNode": "consumer",
+      "explanation": "A consumer subscribes to the queue and receives deliveries. Manual acknowledgement allows the consumer to acknowledge only after its work succeeds.",
+      "code": "var consumer = new AsyncEventingBasicConsumer(channel);\nconsumer.ReceivedAsync += HandleDeliveryAsync;\nawait channel.BasicConsumeAsync(\n    queue: \"order-processing\",\n    autoAck: false,\n    consumer: consumer);",
+      "activeLines": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "output": "Consumer received order event",
+      "variables": [
+        {
+          "name": "AutoAck",
+          "value": "false",
+          "type": "bool"
+        },
+        {
+          "name": "Delivery",
+          "value": "Received",
+          "type": "state"
+        }
+      ],
+      "events": [
+        {
+          "label": "Consumer receives delivery",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "ack",
+      "title": "Consumer acknowledges successful work",
+      "activeNode": "ack",
+      "explanation": "After successful processing, the consumer sends an acknowledgement. If the consumer fails before acknowledging, RabbitMQ can requeue or dead-letter the message depending on configuration.",
+      "code": "// After business processing succeeds:\nawait channel.BasicAckAsync(deliveryTag, multiple: false);",
+      "activeLines": [
+        2
+      ],
+      "output": "Delivery acknowledged",
+      "variables": [
+        {
+          "name": "DeliveryTag",
+          "value": "104",
+          "type": "ulong"
+        },
+        {
+          "name": "Acknowledged",
+          "value": "true",
+          "type": "bool"
+        }
+      ],
+      "events": [
+        {
+          "label": "Consumer acknowledges successful work",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "dead-letter",
+      "title": "Rejected or expired messages can be dead-lettered",
+      "activeNode": "dlq",
+      "explanation": "Dead-letter exchanges can route rejected, expired or queue-limit-exceeded messages to another queue. Configure and monitor this path for operational recovery.",
+      "code": "await channel.BasicNackAsync(\n    deliveryTag,\n    multiple: false,\n    requeue: false);",
+      "activeLines": [
+        1,
+        2,
+        3,
+        4
+      ],
+      "output": "Message rejected for dead-letter routing",
+      "variables": [
+        {
+          "name": "Requeue",
+          "value": "false",
+          "type": "bool"
+        },
+        {
+          "name": "Destination",
+          "value": "orders.dlq",
+          "type": "queue"
+        }
+      ],
+      "events": [
+        {
+          "label": "Rejected or expired messages can be dead-lettered",
+          "kind": "success"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,427 @@
+{
+  "id": "sql-query-execution-pipeline",
+  "category": "SQL Server",
+  "posterTheme": "theme-cyan",
+  "badge": "INTERACTIVE",
+  "title": "SQL Query Execution Pipeline",
+  "shortTitle": "Query Execution",
+  "summary": "Explore how SQL Server receives a query, parses and validates it, optimizes the execution strategy, executes operators, and returns results.",
+  "nodes": [
+    {
+      "id": "client",
+      "label": "SQL Client",
+      "description": "Submits a SQL statement to SQL Server."
+    },
+    {
+      "id": "network",
+      "label": "Network Layer",
+      "description": "Transfers the request to the SQL Server instance."
+    },
+    {
+      "id": "parser",
+      "label": "Parser",
+      "description": "Checks SQL syntax and builds a parse tree."
+    },
+    {
+      "id": "binder",
+      "label": "Algebrizer",
+      "description": "Resolves names, objects, columns, and data types."
+    },
+    {
+      "id": "optimizer",
+      "label": "Query Optimizer",
+      "description": "Evaluates possible execution strategies."
+    },
+    {
+      "id": "plan",
+      "label": "Execution Plan",
+      "description": "Represents the selected physical operations."
+    },
+    {
+      "id": "engine",
+      "label": "Storage Engine",
+      "description": "Accesses indexes, pages, and data rows."
+    },
+    {
+      "id": "buffer",
+      "label": "Buffer Pool",
+      "description": "Caches database pages in memory."
+    },
+    {
+      "id": "result",
+      "label": "Result Set",
+      "description": "Returns the query results to the client."
+    }
+  ],
+  "steps": [
+    {
+      "id": "submit-query",
+      "title": "Client Submits SQL Query",
+      "activeNode": "client",
+      "explanation": "A client such as SQL Server Management Studio or an application submits a SQL statement. SQL Server receives the request and begins processing it.",
+      "code": "SELECT ProductId, ProductName, Price\n          FROM Products\n          WHERE Price > 10000;",
+      "activeLines": [
+        1,
+        2,
+        3
+      ],
+      "output": "SQL statement submitted\nOperation: SELECT",
+      "variables": [
+        {
+          "name": "commandType",
+          "value": "SELECT",
+          "type": "string"
+        },
+        {
+          "name": "table",
+          "value": "Products",
+          "type": "string"
+        },
+        {
+          "name": "predicate",
+          "value": "Price > 10000",
+          "type": "string"
+        }
+      ],
+      "events": [
+        {
+          "label": "SQL statement submitted",
+          "kind": "success"
+        },
+        {
+          "label": "Query processing started",
+          "kind": "info"
+        }
+      ]
+    },
+    {
+      "id": "network-request",
+      "title": "Request Reaches SQL Server",
+      "activeNode": "network",
+      "explanation": "The client communicates with SQL Server through its configured network protocol and connection. SQL Server receives the request through its network and session infrastructure.",
+      "code": "-- Client connection example\n          Server=localhost;\n          Database=StoreDb;\n          Integrated Security=True;\n          TrustServerCertificate=True;",
+      "activeLines": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "output": "Connection established\nDatabase: StoreDb\nSQL request received",
+      "variables": [
+        {
+          "name": "server",
+          "value": "localhost",
+          "type": "string"
+        },
+        {
+          "name": "database",
+          "value": "StoreDb",
+          "type": "string"
+        },
+        {
+          "name": "connection",
+          "value": "Active",
+          "type": "string"
+        }
+      ],
+      "events": [
+        {
+          "label": "Client connection established",
+          "kind": "success"
+        },
+        {
+          "label": "Request received by SQL Server",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "parse-query",
+      "title": "Parser Checks SQL Syntax",
+      "activeNode": "parser",
+      "explanation": "The parser checks whether the statement follows SQL Server's grammar and constructs an internal parse representation. Syntax errors are reported before normal query execution can proceed.",
+      "code": "SELECT ProductId, ProductName, Price\n          FROM Products\n          WHERE Price > 10000;\n\n          // Parser checks:\n          // SELECT list\n          // FROM clause\n          // WHERE predicate",
+      "activeLines": [
+        1,
+        2,
+        3,
+        5,
+        6,
+        7,
+        8
+      ],
+      "output": "Syntax validation: Passed\nParse representation created",
+      "variables": [
+        {
+          "name": "syntaxStatus",
+          "value": "Valid",
+          "type": "string"
+        },
+        {
+          "name": "statementType",
+          "value": "SELECT",
+          "type": "string"
+        }
+      ],
+      "events": [
+        {
+          "label": "SQL syntax checked",
+          "kind": "success"
+        },
+        {
+          "label": "Parse representation created",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "bind-query",
+      "title": "Resolve Database Objects and Names",
+      "activeNode": "binder",
+      "explanation": "The algebrizer resolves table and column names against database metadata, checks data types, and processes other semantic details. Invalid object or column references can fail at this stage.",
+      "code": "SELECT ProductId, ProductName, Price\n          FROM dbo.Products\n          WHERE Price > 10000;\n\n          // Resolve:\n          // dbo.Products\n          // ProductId, ProductName, Price",
+      "activeLines": [
+        1,
+        2,
+        3,
+        5,
+        6,
+        7
+      ],
+      "output": "Object resolved: dbo.Products\nColumns resolved: 3\nData types validated",
+      "variables": [
+        {
+          "name": "object",
+          "value": "dbo.Products",
+          "type": "Table"
+        },
+        {
+          "name": "columns",
+          "value": "3 resolved",
+          "type": "Metadata"
+        },
+        {
+          "name": "bindingStatus",
+          "value": "Success",
+          "type": "string"
+        }
+      ],
+      "events": [
+        {
+          "label": "Object names resolved",
+          "kind": "success"
+        },
+        {
+          "label": "Column metadata validated",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "optimize-query",
+      "title": "Query Optimizer Evaluates Alternatives",
+      "activeNode": "optimizer",
+      "explanation": "The cost-based optimizer considers possible execution strategies using query structure, available indexes, statistics, and estimated costs. It selects an execution plan expected to be efficient, but estimates can differ from actual runtime behavior.",
+      "code": "SELECT ProductId, ProductName, Price\n          FROM dbo.Products\n          WHERE Price > 10000;\n\n          // Possible access strategies:\n          // Index Seek\n          // Index Scan\n          // Table Scan",
+      "activeLines": [
+        1,
+        2,
+        3,
+        5,
+        6,
+        7,
+        8
+      ],
+      "output": "Candidate plans evaluated\nEstimated costs compared\nPreferred plan selected",
+      "variables": [
+        {
+          "name": "statistics",
+          "value": "Consulted",
+          "type": "string"
+        },
+        {
+          "name": "indexOptions",
+          "value": "Evaluated",
+          "type": "string"
+        },
+        {
+          "name": "optimizer",
+          "value": "Cost-based",
+          "type": "string"
+        }
+      ],
+      "events": [
+        {
+          "label": "Candidate strategies evaluated",
+          "kind": "info"
+        },
+        {
+          "label": "Execution strategy selected",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "create-plan",
+      "title": "Execution Plan Is Prepared",
+      "activeNode": "plan",
+      "explanation": "The selected plan describes physical operators such as index access, filtering, joins, sorting, and data retrieval. SQL Server can reuse cached plans when the query and execution context allow it.",
+      "code": "-- Example conceptual plan\n\n          Index Seek\n              |\n              v\n          Predicate Evaluation\n              |\n              v\n          SELECT Projection",
+      "activeLines": [
+        1,
+        3,
+        4,
+        5,
+        6,
+        7
+      ],
+      "output": "Plan prepared\nAccess: Index Seek\nFilter: Price > 10000",
+      "variables": [
+        {
+          "name": "planStatus",
+          "value": "Prepared",
+          "type": "string"
+        },
+        {
+          "name": "accessOperator",
+          "value": "Index Seek",
+          "type": "string"
+        },
+        {
+          "name": "filter",
+          "value": "Price > 10000",
+          "type": "string"
+        }
+      ],
+      "events": [
+        {
+          "label": "Physical operators selected",
+          "kind": "success"
+        },
+        {
+          "label": "Execution plan ready",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "storage-access",
+      "title": "Storage Engine Accesses Data",
+      "activeNode": "engine",
+      "explanation": "The storage engine performs the physical data access requested by the execution plan. It works with database pages and indexes to locate the qualifying records.",
+      "code": "-- Conceptual storage access\n\n          Index Seek\n              |\n              v\n          Locate qualifying index entries\n              |\n              v\n          Retrieve required row data",
+      "activeLines": [
+        1,
+        3,
+        4,
+        5,
+        7,
+        8
+      ],
+      "output": "Storage engine executing plan\nQualifying rows located",
+      "variables": [
+        {
+          "name": "accessMethod",
+          "value": "Index Seek",
+          "type": "string"
+        },
+        {
+          "name": "storageEngine",
+          "value": "Active",
+          "type": "string"
+        }
+      ],
+      "events": [
+        {
+          "label": "Index access performed",
+          "kind": "success"
+        },
+        {
+          "label": "Matching records located",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "buffer-pool",
+      "title": "Read Pages Through the Buffer Pool",
+      "activeNode": "buffer",
+      "explanation": "SQL Server uses the buffer pool to cache database pages in memory. If a required page is already cached, it can be read from memory. Otherwise, SQL Server reads it from storage into a buffer page before using it.",
+      "code": "-- Conceptual page access\n\n          IF page exists in buffer pool\n              READ page from memory\n          ELSE\n              READ page from storage\n              PLACE page in buffer pool\n          END",
+      "activeLines": [
+        1,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8
+      ],
+      "output": "Required data page accessed\nBuffer pool: Page available",
+      "variables": [
+        {
+          "name": "pageId",
+          "value": "Page-102",
+          "type": "string"
+        },
+        {
+          "name": "bufferStatus",
+          "value": "Cache Hit (example)",
+          "type": "string"
+        },
+        {
+          "name": "pageAccess",
+          "value": "Memory",
+          "type": "string"
+        }
+      ],
+      "events": [
+        {
+          "label": "Buffer pool checked",
+          "kind": "success"
+        },
+        {
+          "label": "Data page available",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "return-results",
+      "title": "Return Results to the Client",
+      "activeNode": "result",
+      "explanation": "The execution engine produces the requested rows and sends the result set to the client. The client can then display or process the returned values.",
+      "code": "ProductId | ProductName | Price\n          --------------------------------\n          101       | Laptop      | 75000\n          102       | Monitor     | 18000\n          103       | Desktop     | 55000",
+      "activeLines": [
+        1,
+        3,
+        4,
+        5
+      ],
+      "output": "Query completed\nRows returned: 3",
+      "variables": [
+        {
+          "name": "resultCount",
+          "value": "3",
+          "type": "int"
+        },
+        {
+          "name": "queryStatus",
+          "value": "Completed",
+          "type": "string"
+        }
+      ],
+      "events": [
+        {
+          "label": "Result set generated",
+          "kind": "success"
+        },
+        {
+          "label": "Results returned to client",
+          "kind": "success"
+        }
+      ]
+    }
+  ]
+}

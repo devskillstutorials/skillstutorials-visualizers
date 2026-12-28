@@ -1,1 +1,225 @@
-
+{
+  "id": "ai-data-ingestion-indexing",
+  "category": "AI Lifecycle (Generic)",
+  "posterTheme": "theme-cyan",
+  "badge": "INTERACTIVE",
+  "title": "AI Data Ingestion & Indexing Lifecycle",
+  "shortTitle": "Data Ingestion & Indexing",
+  "summary": "Trace raw documents, logs, and knowledge sources through extraction, cleaning, chunking, metadata tagging, embedding generation, and searchable index storage.",
+  "nodes": [
+    {
+      "id": "sources",
+      "label": "Raw Data Sources",
+      "description": "Collects docs, PDFs, tickets, and repos"
+    },
+    {
+      "id": "extract",
+      "label": "Extract & Normalize",
+      "description": "Parses formats and normalizes text"
+    },
+    {
+      "id": "clean",
+      "label": "Deduplicate & Scrub",
+      "description": "Removes noise, stale content, and secrets"
+    },
+    {
+      "id": "chunk",
+      "label": "Chunk & Enrich",
+      "description": "Splits text into bounded chunks with metadata"
+    },
+    {
+      "id": "embed",
+      "label": "Embed & Index",
+      "description": "Generates embeddings and builds vector/lexical indexes"
+    },
+    {
+      "id": "sync",
+      "label": "Incremental Sync",
+      "description": "Updates changed items and prunes deleted sources"
+    }
+  ],
+  "steps": [
+    {
+      "id": "ing-sources",
+      "title": "Discover and pull from source connectors",
+      "activeNode": "sources",
+      "explanation": "Ingestion pipelines pull content from repositories, wikis, PDFs, or support records using scheduled jobs or change webhooks.",
+      "code": "connectors = [\"wiki_docs\", \"api_specs\", \"runbooks\"]\nraw_items = pull_batch(connectors, since=\"2026-12-01T00:00:00Z\")",
+      "activeLines": [
+        1,
+        2
+      ],
+      "output": "Pulled 142 source documents across 3 connectors",
+      "variables": [
+        {
+          "name": "SourceCount",
+          "value": "3",
+          "type": "int"
+        },
+        {
+          "name": "PulledDocs",
+          "value": "142",
+          "type": "int"
+        }
+      ],
+      "events": [
+        {
+          "label": "Source batch pulled",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "ing-extract",
+      "title": "Extract plain structure from varied formats",
+      "activeNode": "extract",
+      "explanation": "Convert Markdown, HTML, PDFs, or structured records into clean text while preserving section headings and document hierarchy.",
+      "code": "for item in raw_items:\n  doc = parse_to_structured_text(item.content, item.mime_type)",
+      "activeLines": [
+        1,
+        2
+      ],
+      "output": "Parsed 142 documents into structured text",
+      "variables": [
+        {
+          "name": "ParsedDocs",
+          "value": "142",
+          "type": "int"
+        },
+        {
+          "name": "HeadingsPreserved",
+          "value": "true",
+          "type": "bool"
+        }
+      ],
+      "events": [
+        {
+          "label": "Format extraction completed",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "ing-clean",
+      "title": "Deduplicate, filter noise, and redact sensitive fields",
+      "activeNode": "clean",
+      "explanation": "Skip unchanged content hashes, drop boilerplate headers/footers, and redact API keys or PII before indexing.",
+      "code": "clean_docs = [\n  scrub_secrets(d) for d in docs\n  if not is_duplicate_hash(d.content_hash) and d.is_current\n]",
+      "activeLines": [
+        1,
+        2,
+        3,
+        4
+      ],
+      "output": "Retained 118 unique, current documents (24 skipped)",
+      "variables": [
+        {
+          "name": "RetainedDocs",
+          "value": "118",
+          "type": "int"
+        },
+        {
+          "name": "SkippedDocs",
+          "value": "24",
+          "type": "int"
+        }
+      ],
+      "events": [
+        {
+          "label": "Content deduplicated and scrubbed",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "ing-chunk",
+      "title": "Split into chunks and attach filterable metadata",
+      "activeNode": "chunk",
+      "explanation": "Divide text into manageable chunks with overlap and attach metadata such as source ID, updated timestamp, section title, and access tags.",
+      "code": "chunks = split_chunks(clean_docs, target_tokens=350, overlap=50)\nattach_metadata(chunks, fields=[\"doc_id\", \"section\", \"acl\", \"updated_at\"])",
+      "activeLines": [
+        1,
+        2
+      ],
+      "output": "Created 490 chunks with metadata tags",
+      "variables": [
+        {
+          "name": "ChunkCount",
+          "value": "490",
+          "type": "int"
+        },
+        {
+          "name": "TargetTokens",
+          "value": "350",
+          "type": "int"
+        }
+      ],
+      "events": [
+        {
+          "label": "Chunks created and tagged",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "ing-embed",
+      "title": "Generate embeddings and write to search indexes",
+      "activeNode": "embed",
+      "explanation": "Batch-generate vector embeddings and store each chunk in your vector and/or keyword index so retrieval can query it quickly.",
+      "code": "vectors = embed_batch([c.text for c in chunks])\nindex.upsert_records(chunks, vectors, index_version=\"v2026.12\")",
+      "activeLines": [
+        1,
+        2
+      ],
+      "output": "Upserted 490 indexed chunks to v2026.12",
+      "variables": [
+        {
+          "name": "IndexVersion",
+          "value": "v2026.12",
+          "type": "string"
+        },
+        {
+          "name": "IndexedChunks",
+          "value": "490",
+          "type": "int"
+        }
+      ],
+      "events": [
+        {
+          "label": "Index upsert completed",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "ing-sync",
+      "title": "Run incremental sync and remove deleted records",
+      "activeNode": "sync",
+      "explanation": "On subsequent runs, process only modified documents and delete stale chunks from removed sources so search results stay accurate.",
+      "code": "deleted_ids = fetch_deleted_source_ids()\nindex.delete_by_source_ids(deleted_ids)",
+      "activeLines": [
+        1,
+        2
+      ],
+      "output": "Pruned 6 obsolete source records\nIndex in sync with source state",
+      "variables": [
+        {
+          "name": "PrunedSources",
+          "value": "6",
+          "type": "int"
+        },
+        {
+          "name": "SyncState",
+          "value": "Healthy",
+          "type": "state"
+        }
+      ],
+      "events": [
+        {
+          "label": "Incremental sync finished",
+          "kind": "success"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,189 @@
+{
+  "id": "dotnet-nlp-to-sql-flow",
+  "category": ".NET & AI Integration",
+  "posterTheme": "theme-amber",
+  "badge": "INTERACTIVE",
+  "title": "NLP-to-SQL Flow in ASP.NET Core & SQL Server",
+  "shortTitle": ".NET NLP-to-SQL",
+  "summary": "Trace a natural-language data question in .NET from allow-listed schema context through structured query generation, AST-based validation, parameterized SQL compilation, read-only SQL Server execution, and result formatting.",
+  "nodes": [
+    {
+      "id": "schema",
+      "label": "Schema Context",
+      "description": "Provides allow-listed tables, columns, and relationships"
+    },
+    {
+      "id": "gen-sql",
+      "label": "Generate Query Plan",
+      "description": "Model returns a constrained query specification, not executable SQL"
+    },
+    {
+      "id": "guard-sql",
+      "label": "Query Validator",
+      "description": "Validates structure, allow-listed identifiers, operators and row limits"
+    },
+    {
+      "id": "exec-sql",
+      "label": "Compile & Execute",
+      "description": "Application compiles parameterized SQL and uses a read-only login"
+    },
+    {
+      "id": "format-out",
+      "label": "Summarize & Return",
+      "description": "Formats rows and optional natural-language summary"
+    }
+  ],
+  "steps": [
+    {
+      "id": "sqlai-schema",
+      "title": "Provide allow-listed database schema metadata",
+      "activeNode": "schema",
+      "explanation": "Include only safe, relevant table and column definitions (never internal secrets or restricted tables) in the system prompt.",
+      "code": "string schemaContext = \"\"\"\nTables:\n- Orders(OrderId int, CustomerId int, Total decimal, Status varchar, CreatedAt datetime2)\n- Customers(CustomerId int, Name varchar, Region varchar)\n\"\"\";",
+      "activeLines": [
+        1,
+        2,
+        3,
+        4
+      ],
+      "output": "Loaded allow-listed schema for Orders and Customers",
+      "variables": [
+        {
+          "name": "AllowedTables",
+          "value": "Orders, Customers",
+          "type": "string"
+        }
+      ],
+      "events": [
+        {
+          "label": "Schema context prepared",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "sqlai-gen",
+      "title": "Generate a constrained query specification",
+      "activeNode": "gen-sql",
+      "explanation": "Prefer a constrained JSON query specification over executable SQL. The application—not the model—owns SQL generation, identifier selection, parameter binding and row limits.",
+      "code": "var prompt = $\"{schemaContext}\nQuestion: Top 5 customers by order total in 2026. Return the approved query-spec JSON shape only.\";\nvar querySpec = await GenerateQuerySpecAsync(prompt, ct);\n// Example shape: selected fields, source tables, join, filters,\n// sort order and requested maximum rows.",
+      "activeLines": [
+        1,
+        2,
+        3,
+        4
+      ],
+      "output": "Generated constrained query specification (not executable SQL)",
+      "variables": [
+        {
+          "name": "QuerySpecGenerated",
+          "value": "true",
+          "type": "bool"
+        }
+      ],
+      "events": [
+        {
+          "label": "Query specification produced",
+          "kind": "info"
+        }
+      ]
+    },
+    {
+      "id": "sqlai-guard",
+      "title": "Validate query structure against policy",
+      "activeNode": "guard-sql",
+      "explanation": "Validate the parsed query specification against an allow-list of tables and columns, permitted joins/operators and a strict row cap. If accepting SQL text from any source, parse it with a SQL Server AST parser (for example, ScriptDom) and reject anything other than one permitted SELECT statement. Do not rely on regex or keyword checks as a security boundary.",
+      "code": "var validated = queryValidator.Validate(\n    querySpec,\n    allowedTables: [\"Orders\", \"Customers\"],\n    allowedColumns: allowedColumns,\n    maxRows: 100);\n\nif (!validated.IsValid)\n    throw new InvalidOperationException(\"Query rejected by policy.\");\n\n// Validator rejects extra statements, DDL/DML/EXEC,\n// unapproved identifiers and unsupported expressions.",
+      "activeLines": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        7,
+        8
+      ],
+      "output": "Query specification passed allow-list and row-limit validation",
+      "variables": [
+        {
+          "name": "SpecValidated",
+          "value": "true",
+          "type": "bool"
+        },
+        {
+          "name": "MaxRows",
+          "value": "100",
+          "type": "int"
+        }
+      ],
+      "events": [
+        {
+          "label": "Query specification validated",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "sqlai-exec",
+      "title": "Compile parameterized SQL and execute safely",
+      "activeNode": "exec-sql",
+      "explanation": "Compile the validated specification into SQL using only allow-listed identifiers and parameters for all user-supplied values. Enforce a read-only database principal, command timeout and result limit as independent defense-in-depth controls.",
+      "code": "var command = queryCompiler.Compile(validated);\n// Compiler emits SQL from approved identifiers and adds values\n// as SqlParameter instances; never concatenate user values.\nawait using var conn = new SqlConnection(readOnlyConnectionString);\nawait conn.OpenAsync(ct);\nawait using var cmd = conn.CreateCommand();\ncmd.CommandText = command.Sql;\ncmd.CommandTimeout = 15;\nforeach (var parameter in command.Parameters)\n    cmd.Parameters.Add(parameter);\nawait using var reader = await cmd.ExecuteReaderAsync(ct);\nvar rows = await ReadRowsAsync(reader, ct);",
+      "activeLines": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10
+      ],
+      "output": "Parameterized query executed with read-only credentials\nResult limit and timeout enforced",
+      "variables": [
+        {
+          "name": "RowsReturned",
+          "value": "5",
+          "type": "int"
+        },
+        {
+          "name": "ExecutionMs",
+          "value": "18",
+          "type": "int"
+        }
+      ],
+      "events": [
+        {
+          "label": "SQL Server query executed",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "sqlai-out",
+      "title": "Return structured rows and concise summary",
+      "activeNode": "format-out",
+      "explanation": "Return only the bounded structured rows (for tables/charts) alongside a concise explanation so users can verify the data directly. Avoid exposing sensitive columns or unrestricted result sets.",
+      "code": "return new NlpToSqlResult(command.Sql, rows, \"Top 5 customers by 2026 spend retrieved.\");",
+      "activeLines": [
+        1
+      ],
+      "output": "Returned SQL, 5 rows, and summary to client",
+      "variables": [
+        {
+          "name": "ResultRows",
+          "value": "5",
+          "type": "int"
+        }
+      ],
+      "events": [
+        {
+          "label": "NLP-to-SQL result returned",
+          "kind": "success"
+        }
+      ]
+    }
+  ]
+}

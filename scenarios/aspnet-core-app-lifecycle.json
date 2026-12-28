@@ -1,0 +1,408 @@
+{
+  "id": "aspnet-core-app-lifecycle",
+  "category": "ASP.NET Core Pipeline",
+  "posterTheme": "theme-cyan",
+  "badge": "INTERACTIVE",
+  "title": "ASP.NET Core Application Lifecycle",
+  "shortTitle": "App Lifecycle",
+  "summary": "Follow an ASP.NET Core application from host and service configuration through startup, request processing, application lifetime notifications, graceful shutdown, and resource disposal.",
+  "nodes": [
+    {
+      "id": "builder",
+      "label": "Create Builder",
+      "description": "Initializes hosting, configuration, logging, and environment"
+    },
+    {
+      "id": "services",
+      "label": "Register Services",
+      "description": "Adds framework, application, and hosted services to DI"
+    },
+    {
+      "id": "build",
+      "label": "Build Host",
+      "description": "Builds the WebApplication and root service provider"
+    },
+    {
+      "id": "pipeline",
+      "label": "Configure Pipeline",
+      "description": "Adds middleware and maps application endpoints"
+    },
+    {
+      "id": "startup",
+      "label": "Host Startup",
+      "description": "Starts hosted services and the configured HTTP server"
+    },
+    {
+      "id": "ready",
+      "label": "Application Ready",
+      "description": "Signals that startup has completed"
+    },
+    {
+      "id": "requests",
+      "label": "Process Requests",
+      "description": "Runs each request through middleware and its endpoint"
+    },
+    {
+      "id": "stopping",
+      "label": "Shutdown Begins",
+      "description": "Signals that the application is stopping"
+    },
+    {
+      "id": "stop",
+      "label": "Stop Services",
+      "description": "Stops accepting requests and stops hosted services"
+    },
+    {
+      "id": "dispose",
+      "label": "Dispose Resources",
+      "description": "Signals shutdown completion and releases host resources"
+    }
+  ],
+  "steps": [
+    {
+      "id": "create-builder",
+      "title": "Create the WebApplicationBuilder",
+      "activeNode": "builder",
+      "explanation": "WebApplication.CreateBuilder(args) establishes the default hosting setup, configuration sources, logging providers, environment information, content root, and the service collection. The builder is the configuration entry point; the application is not running yet.",
+      "code": "var builder = WebApplication.CreateBuilder(args);",
+      "activeLines": [
+        1
+      ],
+      "output": "Builder created\nDefault hosting, configuration, and logging setup initialized",
+      "variables": [
+        {
+          "name": "Builder",
+          "value": "WebApplicationBuilder",
+          "type": "type"
+        },
+        {
+          "name": "Environment",
+          "value": "Development / Production",
+          "type": "string"
+        },
+        {
+          "name": "Services",
+          "value": "IServiceCollection",
+          "type": "container"
+        }
+      ],
+      "events": [
+        {
+          "label": "Builder created",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "register-services",
+      "title": "Register framework and application services",
+      "activeNode": "services",
+      "explanation": "Register MVC, API, authentication, authorization, database contexts, application services, options, and hosted services before Build(). Lifetimes such as Singleton, Scoped, and Transient determine how the container creates and reuses service instances.",
+      "code": "builder.Services.AddControllers();\nbuilder.Services.AddAuthentication();\nbuilder.Services.AddAuthorization();\nbuilder.Services.AddScoped<IOrderService, OrderService>();\nbuilder.Services.AddHostedService<CleanupWorker>();",
+      "activeLines": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "output": "Framework and application registrations added to IServiceCollection",
+      "variables": [
+        {
+          "name": "IOrderService",
+          "value": "Scoped",
+          "type": "ServiceLifetime"
+        },
+        {
+          "name": "CleanupWorker",
+          "value": "Hosted service registered",
+          "type": "service"
+        },
+        {
+          "name": "Registration",
+          "value": "Complete before Build()",
+          "type": "state"
+        }
+      ],
+      "events": [
+        {
+          "label": "Service registrations added",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "build-app",
+      "title": "Build the WebApplication host",
+      "activeNode": "build",
+      "explanation": "builder.Build() creates the WebApplication and builds the dependency-injection service provider and hosting infrastructure. Service-provider validation can run depending on the environment and configuration. Building the app does not mean the server is already accepting requests.",
+      "code": "var app = builder.Build();",
+      "activeLines": [
+        1
+      ],
+      "output": "WebApplication constructed\nRoot service provider available",
+      "variables": [
+        {
+          "name": "Application",
+          "value": "WebApplication",
+          "type": "IHost / IApplicationBuilder"
+        },
+        {
+          "name": "RootProvider",
+          "value": "Built",
+          "type": "IServiceProvider"
+        },
+        {
+          "name": "HostState",
+          "value": "Built, not started",
+          "type": "state"
+        }
+      ],
+      "events": [
+        {
+          "label": "Application built",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "configure-pipeline",
+      "title": "Configure middleware and map endpoints",
+      "activeNode": "pipeline",
+      "explanation": "Configure the request pipeline in the intended order, then map endpoints. Middleware normally runs in registration order on the inbound request and in reverse order on the outbound response. Routing, CORS, authentication, and authorization ordering must match the application's requirements. WebApplication can add some routing behavior implicitly, but explicit routing is useful when demonstrating the pipeline.",
+      "code": "app.UseExceptionHandler(\"/error\");\napp.UseHttpsRedirection();\napp.UseRouting();\napp.UseAuthentication();\napp.UseAuthorization();\napp.MapControllers();",
+      "activeLines": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "output": "Middleware pipeline configured\nController endpoints mapped",
+      "variables": [
+        {
+          "name": "InboundOrder",
+          "value": "Exception handling -> HTTPS -> Routing -> Authentication -> Authorization -> Endpoint",
+          "type": "sequence"
+        },
+        {
+          "name": "Endpoints",
+          "value": "Controller routes mapped",
+          "type": "state"
+        }
+      ],
+      "events": [
+        {
+          "label": "Pipeline and endpoints configured",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "start-host",
+      "title": "Start the host and HTTP server",
+      "activeNode": "startup",
+      "explanation": "RunAsync starts the host. The host starts registered IHostedService implementations and the configured web server. Kestrel is the common default server, but ASP.NET Core can run with other supported servers. Startup can fail if a hosted service or server fails to start.",
+      "code": "await app.RunAsync();",
+      "activeLines": [
+        1
+      ],
+      "output": "Host startup completed\nConfigured HTTP server is accepting requests",
+      "variables": [
+        {
+          "name": "HostState",
+          "value": "Starting -> Started",
+          "type": "state"
+        },
+        {
+          "name": "HttpServer",
+          "value": "Kestrel (typical default)",
+          "type": "server"
+        },
+        {
+          "name": "HostedServices",
+          "value": "Started",
+          "type": "state"
+        }
+      ],
+      "events": [
+        {
+          "label": "Host started",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "application-ready",
+      "title": "Signal that the application has started",
+      "activeNode": "ready",
+      "explanation": "After the host has completed startup, IHostApplicationLifetime.ApplicationStarted is signaled. Use this notification for work that must happen after startup, not for service registration or middleware configuration.",
+      "code": "public sealed class StartupReporter(IHostApplicationLifetime lifetime)\n{\n    public void Register() =>\n        lifetime.ApplicationStarted.Register(\n            () => Console.WriteLine(\"Application started.\"));\n}",
+      "activeLines": [
+        1,
+        3,
+        4,
+        5
+      ],
+      "output": "ApplicationStarted notification signaled",
+      "variables": [
+        {
+          "name": "ApplicationStarted",
+          "value": "Signaled",
+          "type": "lifetime event"
+        },
+        {
+          "name": "HostState",
+          "value": "Running",
+          "type": "state"
+        }
+      ],
+      "events": [
+        {
+          "label": "Application ready",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "handle-requests",
+      "title": "Process incoming HTTP requests",
+      "activeNode": "requests",
+      "explanation": "For each request, the server creates an HttpContext and ASP.NET Core provides request-scoped services through HttpContext.RequestServices. The request travels through middleware to a selected endpoint. The response then unwinds through the middleware pipeline in reverse order. Middleware can short-circuit and return a response without calling the next component.",
+      "code": "// Simplified request flow:\n// HTTP request -> HttpContext -> middleware -> endpoint\n// endpoint result -> response middleware -> HTTP response",
+      "activeLines": [
+        1,
+        2,
+        3
+      ],
+      "output": "Endpoint executed\nHTTP response written to the client",
+      "variables": [
+        {
+          "name": "HttpContext",
+          "value": "Created per request",
+          "type": "context"
+        },
+        {
+          "name": "RequestServices",
+          "value": "Request scope",
+          "type": "IServiceProvider"
+        },
+        {
+          "name": "StatusCode",
+          "value": "200 (example)",
+          "type": "int"
+        }
+      ],
+      "events": [
+        {
+          "label": "Request completed",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "begin-shutdown",
+      "title": "Receive a shutdown signal",
+      "activeNode": "stopping",
+      "explanation": "A process signal, Ctrl+C, host shutdown request, or StopAsync initiates graceful shutdown. IHostApplicationLifetime.ApplicationStopping is signaled so the application can stop background work and begin cleanup. Shutdown is coordinated by the host.",
+      "code": "await app.StopAsync();",
+      "activeLines": [
+        1
+      ],
+      "output": "Shutdown requested\nApplicationStopping notification signaled",
+      "variables": [
+        {
+          "name": "HostState",
+          "value": "Stopping",
+          "type": "state"
+        },
+        {
+          "name": "ApplicationStopping",
+          "value": "Signaled",
+          "type": "lifetime event"
+        }
+      ],
+      "events": [
+        {
+          "label": "Graceful shutdown initiated",
+          "kind": "info"
+        }
+      ]
+    },
+    {
+      "id": "stop-server-services",
+      "title": "Stop the server and hosted services",
+      "activeNode": "stop",
+      "explanation": "The host stops the web server from accepting new requests and allows in-flight requests to complete within the configured shutdown timeout. It then stops hosted services by calling their StopAsync methods. A timeout or forced process termination can prevent all work from completing.",
+      "code": "public sealed class CleanupWorker : IHostedService\n{\n    public Task StartAsync(CancellationToken token) => Task.CompletedTask;\n\n    public Task StopAsync(CancellationToken token)\n    {\n        // Stop background work and release worker-owned resources.\n        return Task.CompletedTask;\n    }\n}",
+      "activeLines": [
+        1,
+        3,
+        5,
+        6,
+        7,
+        8
+      ],
+      "output": "Server shutdown coordinated\nHosted services received StopAsync",
+      "variables": [
+        {
+          "name": "NewRequests",
+          "value": "No longer accepted",
+          "type": "state"
+        },
+        {
+          "name": "InFlightRequests",
+          "value": "Allowed to finish within timeout",
+          "type": "state"
+        },
+        {
+          "name": "HostedServices",
+          "value": "Stopping",
+          "type": "state"
+        }
+      ],
+      "events": [
+        {
+          "label": "Server and hosted services stopped",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "dispose-host",
+      "title": "Complete shutdown and dispose resources",
+      "activeNode": "dispose",
+      "explanation": "After hosted services stop, the host signals IHostApplicationLifetime.ApplicationStopped and disposes the service provider and host-owned resources. Scoped and transient disposable services are disposed according to their DI scopes; request-scoped services are normally disposed when their request scope ends.",
+      "code": "await app.StopAsync();\nawait app.DisposeAsync();",
+      "activeLines": [
+        1,
+        2
+      ],
+      "output": "ApplicationStopped notification signaled\nHost resources disposed",
+      "variables": [
+        {
+          "name": "ApplicationStopped",
+          "value": "Signaled",
+          "type": "lifetime event"
+        },
+        {
+          "name": "HostState",
+          "value": "Stopped",
+          "type": "state"
+        },
+        {
+          "name": "Cleanup",
+          "value": "Completed where shutdown succeeded",
+          "type": "state"
+        }
+      ],
+      "events": [
+        {
+          "label": "Host shutdown completed",
+          "kind": "success"
+        }
+      ]
+    }
+  ]
+}

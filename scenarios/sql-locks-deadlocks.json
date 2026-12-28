@@ -1,0 +1,388 @@
+{
+  "id": "sql-locks-deadlocks",
+  "category": "SQL Server",
+  "posterTheme": "theme-amber",
+  "badge": "INTERACTIVE",
+  "title": "Locks and Deadlocks",
+  "shortTitle": "Locks & Deadlocks",
+  "summary": "Explore SQL Server lock modes, lock compatibility, blocking, deadlock cycles, deadlock victim selection, and practical prevention techniques.",
+  "nodes": [
+    {
+      "id": "transaction-a",
+      "label": "Transaction A",
+      "description": "Starts a database operation and acquires locks."
+    },
+    {
+      "id": "transaction-b",
+      "label": "Transaction B",
+      "description": "Requests resources that may be locked by another transaction."
+    },
+    {
+      "id": "locks",
+      "label": "Lock Manager",
+      "description": "Manages locks and compatibility."
+    },
+    {
+      "id": "blocking",
+      "label": "Blocking",
+      "description": "A transaction waits for an incompatible lock."
+    },
+    {
+      "id": "cycle",
+      "label": "Deadlock Cycle",
+      "description": "Transactions wait on resources held by each other."
+    },
+    {
+      "id": "detector",
+      "label": "Deadlock Monitor",
+      "description": "Detects cycles in the wait-for relationships."
+    },
+    {
+      "id": "victim",
+      "label": "Deadlock Victim",
+      "description": "One transaction is selected for rollback."
+    },
+    {
+      "id": "resolution",
+      "label": "Resolution",
+      "description": "The remaining transaction can continue."
+    }
+  ],
+  "steps": [
+    {
+      "id": "transaction-a-start",
+      "title": "Transaction A Acquires a Lock",
+      "activeNode": "transaction-a",
+      "explanation": "Transaction A updates a row in the Accounts table. SQL Server acquires the locks needed to protect the modification until the transaction completes.",
+      "code": "BEGIN TRANSACTION;\n\n          UPDATE Accounts\n          SET Balance = Balance - 100\n          WHERE AccountId = 1;",
+      "activeLines": [
+        1,
+        3,
+        4,
+        5
+      ],
+      "output": "Transaction A started\nAccount 1 modified\nExclusive lock acquired",
+      "variables": [
+        {
+          "name": "transaction",
+          "value": "A",
+          "type": "string"
+        },
+        {
+          "name": "resource",
+          "value": "Account 1",
+          "type": "string"
+        },
+        {
+          "name": "lockMode",
+          "value": "X (Exclusive)",
+          "type": "string"
+        }
+      ],
+      "events": [
+        {
+          "label": "Transaction A started",
+          "kind": "success"
+        },
+        {
+          "label": "Exclusive lock acquired",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "transaction-b-start",
+      "title": "Transaction B Requests Another Resource",
+      "activeNode": "transaction-b",
+      "explanation": "Transaction B updates a different account and acquires an exclusive lock on that resource. Both transactions now hold locks on separate resources.",
+      "code": "BEGIN TRANSACTION;\n\n          UPDATE Accounts\n          SET Balance = Balance - 50\n          WHERE AccountId = 2;",
+      "activeLines": [
+        1,
+        3,
+        4,
+        5
+      ],
+      "output": "Transaction B started\nAccount 2 modified\nExclusive lock acquired",
+      "variables": [
+        {
+          "name": "transaction",
+          "value": "B",
+          "type": "string"
+        },
+        {
+          "name": "resource",
+          "value": "Account 2",
+          "type": "string"
+        },
+        {
+          "name": "lockMode",
+          "value": "X (Exclusive)",
+          "type": "string"
+        }
+      ],
+      "events": [
+        {
+          "label": "Transaction B started",
+          "kind": "success"
+        },
+        {
+          "label": "Second exclusive lock acquired",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "lock-manager",
+      "title": "Understand SQL Server Lock Management",
+      "activeNode": "locks",
+      "explanation": "SQL Server uses locks to protect resources during concurrent operations. Common modes include Shared (S), Exclusive (X), Update (U), and intent locks such as IS, IX, and SIX. Compatibility determines whether another request can be granted.",
+      "code": "-- Conceptual lock modes\n\n          S  = Shared\n          X  = Exclusive\n          U  = Update\n          IS = Intent Shared\n          IX = Intent Exclusive\n          SIX = Shared with Intent Exclusive",
+      "activeLines": [
+        1,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8
+      ],
+      "output": "Lock modes identified\nTransaction A: X on Account 1\nTransaction B: X on Account 2",
+      "variables": [
+        {
+          "name": "lockA",
+          "value": "X",
+          "type": "Lock Mode"
+        },
+        {
+          "name": "lockB",
+          "value": "X",
+          "type": "Lock Mode"
+        },
+        {
+          "name": "resourceProtection",
+          "value": "Enabled",
+          "type": "string"
+        }
+      ],
+      "events": [
+        {
+          "label": "Lock compatibility considered",
+          "kind": "info"
+        },
+        {
+          "label": "Existing locks maintained",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "blocking",
+      "title": "Observe Blocking",
+      "activeNode": "blocking",
+      "explanation": "A blocking situation occurs when one transaction requests a lock that is incompatible with a lock held by another transaction. The requesting transaction waits until the blocking lock is released or another outcome occurs.",
+      "code": "-- Transaction A\n          UPDATE Accounts\n          SET Balance = Balance + 100\n          WHERE AccountId = 2;\n\n          -- Transaction B already holds X lock\n          -- on AccountId = 2",
+      "activeLines": [
+        1,
+        2,
+        3,
+        4,
+        6,
+        7
+      ],
+      "output": "Transaction B holds X lock on Account 2\nTransaction A waits",
+      "variables": [
+        {
+          "name": "blockingTransaction",
+          "value": "B",
+          "type": "string"
+        },
+        {
+          "name": "waitingTransaction",
+          "value": "A",
+          "type": "string"
+        },
+        {
+          "name": "waitStatus",
+          "value": "Blocked",
+          "type": "string"
+        }
+      ],
+      "events": [
+        {
+          "label": "Incompatible lock requested",
+          "kind": "warning"
+        },
+        {
+          "label": "Transaction A blocked",
+          "kind": "warning"
+        }
+      ]
+    },
+    {
+      "id": "deadlock-cycle",
+      "title": "Create a Deadlock Cycle",
+      "activeNode": "cycle",
+      "explanation": "A deadlock occurs when transactions form a cycle of dependencies. Transaction A holds Account 1 and waits for Account 2, while Transaction B holds Account 2 and waits for Account 1.",
+      "code": "-- Transaction A\n          UPDATE Accounts\n          SET Balance = Balance + 100\n          WHERE AccountId = 2;\n\n          -- Transaction B\n          UPDATE Accounts\n          SET Balance = Balance + 50\n          WHERE AccountId = 1;",
+      "activeLines": [
+        1,
+        2,
+        3,
+        4,
+        6,
+        7,
+        8,
+        9
+      ],
+      "output": "A holds Account 1 → waits for Account 2\nB holds Account 2 → waits for Account 1\nWait cycle detected",
+      "variables": [
+        {
+          "name": "transactionA",
+          "value": "Waiting for Account 2",
+          "type": "string"
+        },
+        {
+          "name": "transactionB",
+          "value": "Waiting for Account 1",
+          "type": "string"
+        },
+        {
+          "name": "deadlock",
+          "value": "Cycle",
+          "type": "string"
+        }
+      ],
+      "events": [
+        {
+          "label": "Circular wait formed",
+          "kind": "warning"
+        },
+        {
+          "label": "Deadlock condition reached",
+          "kind": "warning"
+        }
+      ]
+    },
+    {
+      "id": "deadlock-detection",
+      "title": "Deadlock Monitor Detects the Cycle",
+      "activeNode": "detector",
+      "explanation": "SQL Server's deadlock monitor detects deadlock cycles in the wait-for graph. It chooses a victim based on deadlock priority and rollback cost considerations.",
+      "code": "-- Set a transaction's deadlock priority\n          SET DEADLOCK_PRIORITY LOW;\n\n          -- Or use:\n          SET DEADLOCK_PRIORITY HIGH;",
+      "activeLines": [
+        1,
+        2,
+        4,
+        5
+      ],
+      "output": "Deadlock cycle detected\nVictim selection initiated",
+      "variables": [
+        {
+          "name": "deadlockPriority",
+          "value": "LOW (example)",
+          "type": "int"
+        },
+        {
+          "name": "deadlockMonitor",
+          "value": "Active",
+          "type": "string"
+        }
+      ],
+      "events": [
+        {
+          "label": "Deadlock detected",
+          "kind": "warning"
+        },
+        {
+          "label": "Victim selection started",
+          "kind": "info"
+        }
+      ]
+    },
+    {
+      "id": "select-victim",
+      "title": "SQL Server Selects a Victim",
+      "activeNode": "victim",
+      "explanation": "SQL Server chooses one transaction as the deadlock victim and rolls it back, returning error 1205. The other transaction can proceed after the conflicting resource is released. Applications should be prepared to retry suitable operations.",
+      "code": "-- Typical deadlock victim error\n\n          Msg 1205\n          Transaction was deadlocked\n          on lock resources with another process\n          and has been chosen as the deadlock victim.",
+      "activeLines": [
+        1,
+        3,
+        4,
+        5
+      ],
+      "output": "Transaction B selected as victim\nError: 1205\nTransaction B rolled back",
+      "variables": [
+        {
+          "name": "victim",
+          "value": "Transaction B",
+          "type": "string"
+        },
+        {
+          "name": "errorCode",
+          "value": "1205",
+          "type": "int"
+        },
+        {
+          "name": "transactionB",
+          "value": "Rolled back",
+          "type": "string"
+        }
+      ],
+      "events": [
+        {
+          "label": "Deadlock victim selected",
+          "kind": "warning"
+        },
+        {
+          "label": "Victim transaction rolled back",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "resolve-deadlock",
+      "title": "Remaining Transaction Continues",
+      "activeNode": "resolution",
+      "explanation": "After the victim is rolled back, its locks are released and the remaining transaction can continue. Deadlocks can be reduced through consistent access order, short transactions, suitable indexes, and application retry logic.",
+      "code": "-- Application retry concept\n\n          BEGIN TRY\n              -- Execute transactional operation\n          END TRY\n          BEGIN CATCH\n              IF ERROR_NUMBER() = 1205\n              BEGIN\n                  -- Retry according to application policy\n              END\n              ELSE\n                  THROW;\n          END CATCH;",
+      "activeLines": [
+        1,
+        3,
+        4,
+        5,
+        6,
+        8,
+        9,
+        10
+      ],
+      "output": "Transaction A resumes\nDeadlock resolved",
+      "variables": [
+        {
+          "name": "transactionA",
+          "value": "Continued",
+          "type": "string"
+        },
+        {
+          "name": "retryPolicy",
+          "value": "Application controlled",
+          "type": "string"
+        }
+      ],
+      "events": [
+        {
+          "label": "Blocking lock released",
+          "kind": "success"
+        },
+        {
+          "label": "Remaining transaction continued",
+          "kind": "success"
+        },
+        {
+          "label": "Deadlock flow completed",
+          "kind": "success"
+        }
+      ]
+    }
+  ]
+}

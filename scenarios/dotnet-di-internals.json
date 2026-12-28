@@ -1,0 +1,273 @@
+{
+  "id": "dotnet-di-internals",
+  "category": "C# and .NET Internals",
+  "posterTheme": "theme-violet",
+  "badge": "INTERACTIVE",
+  "title": "Dependency Injection Internals",
+  "shortTitle": "DI Internals",
+  "summary": "Trace service registration, descriptors, provider construction, scopes, constructor injection, lifetimes and disposal.",
+  "nodes": [
+    {
+      "id": "registration",
+      "label": "Registration",
+      "description": "Adds service mappings"
+    },
+    {
+      "id": "descriptor",
+      "label": "Service Descriptor",
+      "description": "Stores type and lifetime"
+    },
+    {
+      "id": "provider",
+      "label": "Service Provider",
+      "description": "Resolves dependencies"
+    },
+    {
+      "id": "scope",
+      "label": "Service Scope",
+      "description": "Defines scoped boundary"
+    },
+    {
+      "id": "constructor",
+      "label": "Constructor Injection",
+      "description": "Requests dependencies"
+    },
+    {
+      "id": "instance",
+      "label": "Service Instance",
+      "description": "Creates or reuses object"
+    },
+    {
+      "id": "dispose",
+      "label": "Disposal",
+      "description": "Cleans up owned services"
+    }
+  ],
+  "steps": [
+    {
+      "id": "register",
+      "title": "Application registers service mappings",
+      "activeNode": "registration",
+      "explanation": "IServiceCollection stores service-to-implementation registrations and lifetimes. Registration describes how services should be created; resolution normally happens later.",
+      "code": "builder.Services.AddScoped<IOrderService,\n    OrderService>();\nbuilder.Services.AddSingleton<IClock,\n    SystemClock>();",
+      "activeLines": [
+        1,
+        2,
+        3,
+        4
+      ],
+      "output": "OrderService and SystemClock registered",
+      "variables": [
+        {
+          "name": "IOrderService",
+          "value": "OrderService",
+          "type": "Scoped"
+        },
+        {
+          "name": "IClock",
+          "value": "SystemClock",
+          "type": "Singleton"
+        }
+      ],
+      "events": [
+        {
+          "label": "Service registrations added",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "descriptor",
+      "title": "Service descriptors capture registration metadata",
+      "activeNode": "descriptor",
+      "explanation": "A ServiceDescriptor stores the service type, implementation information and lifetime. Multiple registrations can exist for one service type and can be resolved as IEnumerable<T>.",
+      "code": "var services = new ServiceCollection();\nservices.AddTransient<IEmailSender, SmtpEmailSender>();\nServiceDescriptor descriptor = services[0];",
+      "activeLines": [
+        1,
+        2,
+        3
+      ],
+      "output": "ServiceDescriptor created",
+      "variables": [
+        {
+          "name": "ServiceType",
+          "value": "IEmailSender",
+          "type": "Type"
+        },
+        {
+          "name": "Implementation",
+          "value": "SmtpEmailSender",
+          "type": "Type"
+        },
+        {
+          "name": "Lifetime",
+          "value": "Transient",
+          "type": "ServiceLifetime"
+        }
+      ],
+      "events": [
+        {
+          "label": "Registration metadata inspected",
+          "kind": "info"
+        }
+      ]
+    },
+    {
+      "id": "provider",
+      "title": "Service provider is built",
+      "activeNode": "provider",
+      "explanation": "The provider resolves services and manages container-created instances according to their lifetimes. In ASP.NET Core the host manages the application provider.",
+      "code": "IServiceCollection services = new ServiceCollection();\nservices.AddTransient<IEmailSender, SmtpEmailSender>();\nusing ServiceProvider provider = services.BuildServiceProvider();",
+      "activeLines": [
+        1,
+        2,
+        3
+      ],
+      "output": "ServiceProvider built",
+      "variables": [
+        {
+          "name": "Provider",
+          "value": "Ready",
+          "type": "IServiceProvider"
+        },
+        {
+          "name": "Registrations",
+          "value": "1",
+          "type": "illustrative count"
+        }
+      ],
+      "events": [
+        {
+          "label": "Provider constructed",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "scope",
+      "title": "A scope establishes scoped lifetime boundary",
+      "activeNode": "scope",
+      "explanation": "ASP.NET Core commonly creates a scope per HTTP request. Scoped services are reused within that scope and disposed when the scope ends.",
+      "code": "using IServiceScope scope = provider.CreateScope();\nIServiceProvider scopedProvider = scope.ServiceProvider;",
+      "activeLines": [
+        1,
+        2
+      ],
+      "output": "New service scope created",
+      "variables": [
+        {
+          "name": "Scope",
+          "value": "Active",
+          "type": "IServiceScope"
+        },
+        {
+          "name": "Boundary",
+          "value": "Current scope",
+          "type": "lifetime"
+        }
+      ],
+      "events": [
+        {
+          "label": "Scope opened",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "constructor",
+      "title": "Container resolves constructor dependencies",
+      "activeNode": "constructor",
+      "explanation": "When a service is requested, the container resolves its constructor parameters recursively. Missing registrations or invalid dependency graphs can cause resolution errors.",
+      "code": "public sealed class OrderService : IOrderService\n{\n    public OrderService(IOrderRepository repository,\n        IEmailSender emailSender) { }\n}",
+      "activeLines": [
+        1,
+        3,
+        4,
+        5
+      ],
+      "output": "Constructor dependency graph identified",
+      "variables": [
+        {
+          "name": "Dependency1",
+          "value": "IOrderRepository",
+          "type": "service"
+        },
+        {
+          "name": "Dependency2",
+          "value": "IEmailSender",
+          "type": "service"
+        }
+      ],
+      "events": [
+        {
+          "label": "Constructor graph inspected",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "resolve",
+      "title": "Container creates or reuses service instances",
+      "activeNode": "instance",
+      "explanation": "Transient services are created per resolution, scoped services are reused within a scope, and singleton services are shared by the provider. A singleton must not directly capture a scoped dependency.",
+      "code": "var first = scopedProvider.GetRequiredService<IOrderService>();\nvar second = scopedProvider.GetRequiredService<IOrderService>();",
+      "activeLines": [
+        1,
+        2
+      ],
+      "output": "Scoped service reused within this scope",
+      "variables": [
+        {
+          "name": "Lifetime",
+          "value": "Scoped",
+          "type": "ServiceLifetime"
+        },
+        {
+          "name": "SameScopeInstance",
+          "value": "true",
+          "type": "illustrative result"
+        }
+      ],
+      "events": [
+        {
+          "label": "Service resolved",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "dispose",
+      "title": "Scope ends and owned scoped services are disposed",
+      "activeNode": "dispose",
+      "explanation": "Disposing a scope disposes container-created scoped services that implement IDisposable or IAsyncDisposable. The root provider is disposed at application shutdown.",
+      "code": "using (IServiceScope scope = provider.CreateScope())\n{\n    var service = scope.ServiceProvider\n        .GetRequiredService<IOrderService>();\n}\n// Scope disposal occurs here.",
+      "activeLines": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "output": "Scope disposed; owned services cleaned up",
+      "variables": [
+        {
+          "name": "ScopeState",
+          "value": "Disposed",
+          "type": "state"
+        },
+        {
+          "name": "Cleanup",
+          "value": "Triggered when applicable",
+          "type": "lifecycle"
+        }
+      ],
+      "events": [
+        {
+          "label": "Scope lifecycle completed",
+          "kind": "success"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,264 @@
+{
+  "id": "message-queues",
+  "category": "Distributed Systems and Resilience",
+  "posterTheme": "theme-green",
+  "badge": "INTERACTIVE",
+  "title": "Message Queues",
+  "shortTitle": "Message Queues",
+  "summary": "Follow a producer publishing a message to a queue, broker storage, consumer delivery, acknowledgement and redelivery on failure.",
+  "nodes": [
+    {
+      "id": "producer",
+      "label": "Producer",
+      "description": "Creates message"
+    },
+    {
+      "id": "exchange",
+      "label": "Broker Routing",
+      "description": "Routes message"
+    },
+    {
+      "id": "queue",
+      "label": "Queue",
+      "description": "Buffers messages"
+    },
+    {
+      "id": "consumer",
+      "label": "Consumer",
+      "description": "Receives message"
+    },
+    {
+      "id": "handler",
+      "label": "Message Handler",
+      "description": "Processes work"
+    },
+    {
+      "id": "ack",
+      "label": "Acknowledgement",
+      "description": "Confirms completion"
+    },
+    {
+      "id": "retry",
+      "label": "Retry / Dead Letter",
+      "description": "Handles failures"
+    }
+  ],
+  "steps": [
+    {
+      "id": "create",
+      "title": "Producer creates a message",
+      "activeNode": "producer",
+      "explanation": "A producer creates a message representing work to be processed. A message contract should be explicit and versionable.",
+      "code": "var message = new SendInvoiceEmail(\n    InvoiceId: 501,\n    CustomerId: 42);",
+      "activeLines": [
+        1,
+        2,
+        3
+      ],
+      "output": "Message created",
+      "variables": [
+        {
+          "name": "MessageType",
+          "value": "SendInvoiceEmail",
+          "type": "contract"
+        },
+        {
+          "name": "InvoiceId",
+          "value": "501",
+          "type": "int"
+        }
+      ],
+      "events": [
+        {
+          "label": "Producer creates a message",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "publish",
+      "title": "Producer publishes to the broker",
+      "activeNode": "exchange",
+      "explanation": "The producer sends the message to the broker. Routing configuration determines which queue or queues receive it.",
+      "code": "await publishEndpoint.Publish(message,\n    cancellationToken);",
+      "activeLines": [
+        1,
+        2
+      ],
+      "output": "Message published",
+      "variables": [
+        {
+          "name": "Broker",
+          "value": "Message broker",
+          "type": "transport"
+        },
+        {
+          "name": "Publish",
+          "value": "Accepted",
+          "type": "state"
+        }
+      ],
+      "events": [
+        {
+          "label": "Producer publishes to the broker",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "enqueue",
+      "title": "Broker stores message in a queue",
+      "activeNode": "queue",
+      "explanation": "The queue buffers messages until consumers can process them. Durability, persistence and replication depend on broker configuration.",
+      "code": "// Broker queue configuration concept\n// Queue: invoice-email\n// Durable: enabled\n// Message persistence: configured",
+      "activeLines": [
+        1,
+        2,
+        3
+      ],
+      "output": "Message available in queue",
+      "variables": [
+        {
+          "name": "Queue",
+          "value": "invoice-email",
+          "type": "name"
+        },
+        {
+          "name": "Depth",
+          "value": "1",
+          "type": "illustrative count"
+        }
+      ],
+      "events": [
+        {
+          "label": "Broker stores message in a queue",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "deliver",
+      "title": "Broker delivers message to consumer",
+      "activeNode": "consumer",
+      "explanation": "The broker delivers a message to a consumer according to its subscription and acknowledgement settings. Prefetch or concurrency settings can limit in-flight messages.",
+      "code": "public sealed class SendInvoiceEmailConsumer\n    : IConsumer<SendInvoiceEmail>\n{\n    public Task Consume(ConsumeContext<SendInvoiceEmail> context)\n        => SendEmail(context.Message);\n}",
+      "activeLines": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "output": "Consumer received message",
+      "variables": [
+        {
+          "name": "Consumer",
+          "value": "SendInvoiceEmailConsumer",
+          "type": "class"
+        },
+        {
+          "name": "InFlight",
+          "value": "1",
+          "type": "message"
+        }
+      ],
+      "events": [
+        {
+          "label": "Broker delivers message to consumer",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "process",
+      "title": "Consumer processes the message",
+      "activeNode": "handler",
+      "explanation": "The handler performs the requested work. Consumers should be idempotent because at-least-once delivery can result in a message being delivered more than once.",
+      "code": "await _emailSender.SendInvoice(\n    message.InvoiceId,\n    message.CustomerId);",
+      "activeLines": [
+        1,
+        2,
+        3
+      ],
+      "output": "Invoice email sent",
+      "variables": [
+        {
+          "name": "InvoiceId",
+          "value": "501",
+          "type": "int"
+        },
+        {
+          "name": "Processed",
+          "value": "true",
+          "type": "bool"
+        }
+      ],
+      "events": [
+        {
+          "label": "Consumer processes the message",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "acknowledge",
+      "title": "Successful processing is acknowledged",
+      "activeNode": "ack",
+      "explanation": "After successful processing, the consumer acknowledges the message. The broker can then remove it from the queue according to its delivery semantics.",
+      "code": "// Framework or client acknowledges after\n// successful handler completion.",
+      "activeLines": [
+        1,
+        2
+      ],
+      "output": "Message acknowledged",
+      "variables": [
+        {
+          "name": "Acknowledgement",
+          "value": "Accepted",
+          "type": "state"
+        },
+        {
+          "name": "QueueMessage",
+          "value": "Completed",
+          "type": "state"
+        }
+      ],
+      "events": [
+        {
+          "label": "Successful processing is acknowledged",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "failure",
+      "title": "Failed message follows retry or dead-letter policy",
+      "activeNode": "retry",
+      "explanation": "If processing fails, the broker or consumer framework may retry delivery. Messages that exceed configured attempts can be routed to a dead-letter queue for investigation.",
+      "code": "// Configure bounded retries and dead-letter handling.\n// Avoid infinite immediate retry loops.",
+      "activeLines": [
+        1,
+        2
+      ],
+      "output": "Failure routed according to policy",
+      "variables": [
+        {
+          "name": "Attempt",
+          "value": "3",
+          "type": "int"
+        },
+        {
+          "name": "Disposition",
+          "value": "Dead-letter",
+          "type": "policy"
+        }
+      ],
+      "events": [
+        {
+          "label": "Failed message follows retry or dead-letter policy",
+          "kind": "success"
+        }
+      ]
+    }
+  ]
+}

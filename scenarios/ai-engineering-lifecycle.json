@@ -1,0 +1,269 @@
+{
+  "id": "ai-engineering-lifecycle",
+  "category": "AI Lifecycle (Generic)",
+  "posterTheme": "theme-cyan",
+  "badge": "INTERACTIVE",
+  "title": "End-to-End AI & LLMOps Lifecycle",
+  "shortTitle": "AI & LLMOps Lifecycle",
+  "summary": "Trace an AI feature from problem framing and knowledge preparation through orchestration, evaluation, deployment, monitoring, and continuous feedback.",
+  "nodes": [
+    {
+      "id": "framing",
+      "label": "Problem Framing",
+      "description": "Defines use case, accuracy bar, and latency/cost budget"
+    },
+    {
+      "id": "data-prep",
+      "label": "Data & Knowledge Prep",
+      "description": "Cleans, structures, and indexes domain sources"
+    },
+    {
+      "id": "orchestration",
+      "label": "Model & Workflow",
+      "description": "Combines prompts, retrieval, tools, and model calls"
+    },
+    {
+      "id": "evaluation",
+      "label": "Offline Evaluation",
+      "description": "Tests outputs against golden datasets and rubrics"
+    },
+    {
+      "id": "deployment",
+      "label": "Staged Deployment",
+      "description": "Rolls out behind flags, limits, and guardrails"
+    },
+    {
+      "id": "monitoring",
+      "label": "Production Telemetry",
+      "description": "Tracks quality, token cost, latency, and errors"
+    },
+    {
+      "id": "feedback",
+      "label": "Feedback & Iteration",
+      "description": "Curates failures and user signals into new tests"
+    }
+  ],
+  "steps": [
+    {
+      "id": "step-framing",
+      "title": "Frame the problem and success criteria",
+      "activeNode": "framing",
+      "explanation": "Start by defining whether an LLM is actually needed, what acceptable failure modes look like, and what p95 latency and cost per request fit the product.",
+      "code": "Task: Answer support questions from internal runbooks\nTarget p95 Latency: < 1800ms\nFallback: Route to human ticket when confidence is low",
+      "activeLines": [
+        1,
+        2,
+        3
+      ],
+      "output": "Use case scoped\nLatency, cost, and fallback criteria defined",
+      "variables": [
+        {
+          "name": "TaskType",
+          "value": "Grounded Q&A",
+          "type": "string"
+        },
+        {
+          "name": "FallbackPolicy",
+          "value": "HumanEscalation",
+          "type": "policy"
+        }
+      ],
+      "events": [
+        {
+          "label": "Problem framing completed",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "step-data",
+      "title": "Prepare and curate domain knowledge",
+      "activeNode": "data-prep",
+      "explanation": "Model outputs depend heavily on source quality. Deduplicate stale docs, strip noisy boilerplate, attach metadata, and version knowledge snapshots.",
+      "code": "dataset_v4:\n  sources: [runbooks, api_docs, release_notes]\n  chunk_strategy: semantic_with_overlap\n  access_tags: [role, tenant]",
+      "activeLines": [
+        1,
+        2,
+        3,
+        4
+      ],
+      "output": "Knowledge corpus cleaned and versioned (dataset_v4)",
+      "variables": [
+        {
+          "name": "CorpusVersion",
+          "value": "dataset_v4",
+          "type": "string"
+        },
+        {
+          "name": "AccessMetadata",
+          "value": "Enabled",
+          "type": "bool"
+        }
+      ],
+      "events": [
+        {
+          "label": "Knowledge pipeline prepared",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "step-orchestration",
+      "title": "Build prompt, retrieval, and tool orchestration",
+      "activeNode": "orchestration",
+      "explanation": "Assemble system instructions, retrieved context, conversation state, and tool schemas into a structured execution workflow rather than relying on a single raw prompt.",
+      "code": "context = retrieve(query, top_k=5)\nprompt  = render_template(system_rules, context, query)\nresponse = invoke_model(prompt, temperature=0.1)",
+      "activeLines": [
+        1,
+        2,
+        3
+      ],
+      "output": "Orchestration workflow executed\nGrounded prompt sent to model",
+      "variables": [
+        {
+          "name": "TopK",
+          "value": "5",
+          "type": "int"
+        },
+        {
+          "name": "Temperature",
+          "value": "0.1",
+          "type": "float"
+        }
+      ],
+      "events": [
+        {
+          "label": "Orchestration step completed",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "step-evaluation",
+      "title": "Run automated and human evaluation suites",
+      "activeNode": "evaluation",
+      "explanation": "Before shipping changes to prompts, models, or retrieval, measure relevance, groundedness, schema validity, and safety against a benchmark dataset.",
+      "code": "eval_run:\n  dataset: golden_qa_v12\n  groundedness_score: 0.94\n  pass_gate: true",
+      "activeLines": [
+        1,
+        2,
+        3,
+        4
+      ],
+      "output": "Evaluation passed\nGroundedness: 0.94 (threshold: 0.85)",
+      "variables": [
+        {
+          "name": "Dataset",
+          "value": "golden_qa_v12",
+          "type": "string"
+        },
+        {
+          "name": "GatePassed",
+          "value": "true",
+          "type": "bool"
+        }
+      ],
+      "events": [
+        {
+          "label": "Offline quality gate passed",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "step-deployment",
+      "title": "Deploy behind feature flags and guardrails",
+      "activeNode": "deployment",
+      "explanation": "Release incrementally using canary traffic, rate limits, timeout budgets, and input/output guardrails so regressions stay contained.",
+      "code": "rollout:\n  canary_percent: 10\n  timeout_ms: 4000\n  guardrails: [injection_check, pii_redact]",
+      "activeLines": [
+        1,
+        2,
+        3,
+        4
+      ],
+      "output": "10% canary active\nGuardrails and timeouts enforced",
+      "variables": [
+        {
+          "name": "CanaryPercent",
+          "value": "10",
+          "type": "int"
+        },
+        {
+          "name": "TimeoutMs",
+          "value": "4000",
+          "type": "int"
+        }
+      ],
+      "events": [
+        {
+          "label": "Canary deployment live",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "step-monitoring",
+      "title": "Monitor live quality, latency, and spend",
+      "activeNode": "monitoring",
+      "explanation": "Track traces in production: token consumption, time-to-first-token, error rates, empty retrievals, and guardrail triggers.",
+      "code": "metrics:\n  p95_latency_ms: 1420\n  avg_tokens_req: 1850\n  error_rate_pct: 0.4",
+      "activeLines": [
+        1,
+        2,
+        3,
+        4
+      ],
+      "output": "Telemetry healthy\np95 latency: 1420ms | errors: 0.4%",
+      "variables": [
+        {
+          "name": "P95LatencyMs",
+          "value": "1420",
+          "type": "int"
+        },
+        {
+          "name": "AvgTokens",
+          "value": "1850",
+          "type": "int"
+        }
+      ],
+      "events": [
+        {
+          "label": "Production telemetry collected",
+          "kind": "info"
+        }
+      ]
+    },
+    {
+      "id": "step-feedback",
+      "title": "Feed real failures back into the lifecycle",
+      "activeNode": "feedback",
+      "explanation": "Turn user corrections, thumbs-down ratings, and production edge cases into labeled test cases to close the loop and prevent repeat failures.",
+      "code": "on_negative_feedback(trace_id):\n  anonymize_trace(trace_id)\n  add_to_regression_suite(\"golden_qa_v13\")",
+      "activeLines": [
+        1,
+        2,
+        3
+      ],
+      "output": "Failure trace sanitized and added to golden_qa_v13",
+      "variables": [
+        {
+          "name": "NextDataset",
+          "value": "golden_qa_v13",
+          "type": "string"
+        },
+        {
+          "name": "LoopStatus",
+          "value": "Active",
+          "type": "state"
+        }
+      ],
+      "events": [
+        {
+          "label": "Continuous feedback loop updated",
+          "kind": "success"
+        }
+      ]
+    }
+  ]
+}

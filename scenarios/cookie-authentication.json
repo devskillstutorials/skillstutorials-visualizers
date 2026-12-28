@@ -1,0 +1,440 @@
+{
+  "id": "cookie-authentication",
+  "category": "ASP.NET Core Security",
+  "posterTheme": "theme-amber",
+  "badge": "INTERACTIVE",
+  "title": "Cookie Authentication Flow",
+  "shortTitle": "Cookie Authentication",
+  "summary": "Visualize browser login, authentication ticket creation, protected authentication cookies, subsequent request validation, and logout.",
+  "nodes": [
+    {
+      "id": "browser",
+      "label": "Browser",
+      "description": "Submits login credentials"
+    },
+    {
+      "id": "login",
+      "label": "Login Endpoint",
+      "description": "Receives credentials"
+    },
+    {
+      "id": "validation",
+      "label": "User Validation",
+      "description": "Verifies user"
+    },
+    {
+      "id": "principal",
+      "label": "ClaimsPrincipal",
+      "description": "Builds identity"
+    },
+    {
+      "id": "ticket",
+      "label": "Authentication Ticket",
+      "description": "Creates ticket"
+    },
+    {
+      "id": "handler",
+      "label": "Cookie Handler",
+      "description": "Protects ticket"
+    },
+    {
+      "id": "header",
+      "label": "Set-Cookie Header",
+      "description": "Sends cookie"
+    },
+    {
+      "id": "storage",
+      "label": "Browser Cookie Storage",
+      "description": "Stores cookie"
+    },
+    {
+      "id": "request",
+      "label": "Subsequent Request",
+      "description": "Sends cookie"
+    },
+    {
+      "id": "validation-cookie",
+      "label": "Cookie Validation",
+      "description": "Validates ticket"
+    },
+    {
+      "id": "endpoint",
+      "label": "Protected Endpoint",
+      "description": "Executes action"
+    }
+  ],
+  "steps": [
+    {
+      "id": "browser-login",
+      "title": "Browser submits login credentials",
+      "activeNode": "browser",
+      "explanation": "The browser submits the login form to the application over HTTPS.",
+      "code": "POST /account/login HTTP/1.1\nContent-Type: application/x-www-form-urlencoded\n\nUsername=admin&Password=********",
+      "activeLines": [
+        1,
+        2,
+        4
+      ],
+      "output": "Login form submitted",
+      "variables": [
+        {
+          "name": "Username",
+          "value": "admin",
+          "type": "string"
+        },
+        {
+          "name": "Transport",
+          "value": "HTTPS",
+          "type": "protocol"
+        }
+      ],
+      "events": [
+        {
+          "label": "Browser submits login form",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "login-endpoint",
+      "title": "Login endpoint receives credentials",
+      "activeNode": "login",
+      "explanation": "The account controller receives the submitted model and passes the credentials to the configured authentication service.",
+      "code": "[HttpPost]\npublic async Task<IActionResult> Login(\n    LoginViewModel model)\n{\n    // Validate submitted model\n}",
+      "activeLines": [
+        1,
+        2,
+        3,
+        5
+      ],
+      "output": "Login endpoint invoked",
+      "variables": [
+        {
+          "name": "Action",
+          "value": "AccountController.Login",
+          "type": "method"
+        },
+        {
+          "name": "Model",
+          "value": "LoginViewModel",
+          "type": "object"
+        }
+      ],
+      "events": [
+        {
+          "label": "Login action invoked",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "validate-user",
+      "title": "Application validates the user",
+      "activeNode": "validation",
+      "explanation": "The application verifies the submitted credentials against its configured user store and password verification mechanism.",
+      "code": "var user = await _userManager\n    .FindByNameAsync(model.Username);\n\nif (user is null ||\n    !await _userManager.CheckPasswordAsync(\n        user, model.Password))\n{\n    return Unauthorized();\n}",
+      "activeLines": [
+        1,
+        2,
+        4,
+        5,
+        6,
+        7
+      ],
+      "output": "User found\nCredentials valid",
+      "variables": [
+        {
+          "name": "UserExists",
+          "value": "true",
+          "type": "bool"
+        },
+        {
+          "name": "CredentialsValid",
+          "value": "true",
+          "type": "bool"
+        }
+      ],
+      "events": [
+        {
+          "label": "Credentials verified",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "create-principal",
+      "title": "ClaimsPrincipal is created",
+      "activeNode": "principal",
+      "explanation": "The application creates an authenticated identity containing the user's identifier, name and applicable claims.",
+      "code": "var claims = new List<Claim>\n{\n    new(ClaimTypes.NameIdentifier, user.Id),\n    new(ClaimTypes.Name, user.UserName!)\n};\n\nvar identity = new ClaimsIdentity(\n    claims, CookieAuthenticationDefaults.AuthenticationScheme);\n\nvar principal = new ClaimsPrincipal(identity);",
+      "activeLines": [
+        1,
+        2,
+        3,
+        4,
+        7,
+        8
+      ],
+      "output": "ClaimsPrincipal created",
+      "variables": [
+        {
+          "name": "UserId",
+          "value": "101",
+          "type": "claim"
+        },
+        {
+          "name": "UserName",
+          "value": "admin",
+          "type": "claim"
+        },
+        {
+          "name": "AuthenticationType",
+          "value": "Cookies",
+          "type": "string"
+        }
+      ],
+      "events": [
+        {
+          "label": "User identity created",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "authentication-ticket",
+      "title": "Authentication ticket is prepared",
+      "activeNode": "ticket",
+      "explanation": "The authentication ticket combines the principal with authentication properties such as persistence and expiration.",
+      "code": "var properties = new AuthenticationProperties\n{\n    IsPersistent = true,\n    ExpiresUtc = DateTimeOffset.UtcNow\n        .AddHours(8)\n};",
+      "activeLines": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "output": "Authentication properties prepared",
+      "variables": [
+        {
+          "name": "IsPersistent",
+          "value": "true",
+          "type": "bool"
+        },
+        {
+          "name": "ExpiresUtc",
+          "value": "8 hours later",
+          "type": "DateTimeOffset"
+        }
+      ],
+      "events": [
+        {
+          "label": "Authentication ticket prepared",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "cookie-handler",
+      "title": "Cookie handler protects authentication ticket",
+      "activeNode": "handler",
+      "explanation": "SignInAsync invokes the configured cookie authentication handler, which protects the authentication ticket for transport to the browser.",
+      "code": "await HttpContext.SignInAsync(\n    CookieAuthenticationDefaults.AuthenticationScheme,\n    principal,\n    properties);",
+      "activeLines": [
+        1,
+        2,
+        3,
+        4
+      ],
+      "output": "Sign-in operation completed\nProtected ticket created",
+      "variables": [
+        {
+          "name": "Scheme",
+          "value": "Cookies",
+          "type": "string"
+        },
+        {
+          "name": "Ticket",
+          "value": "Protected",
+          "type": "authentication ticket"
+        }
+      ],
+      "events": [
+        {
+          "label": "Cookie sign-in completed",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "set-cookie",
+      "title": "Server sends Set-Cookie header",
+      "activeNode": "header",
+      "explanation": "The cookie handler appends a Set-Cookie response header containing the protected authentication cookie and its configured attributes.",
+      "code": "Set-Cookie: .AspNetCore.Cookies=<protected-value>;\nPath=/; Secure; HttpOnly; SameSite=Lax",
+      "activeLines": [
+        1,
+        2
+      ],
+      "output": "Set-Cookie header generated",
+      "variables": [
+        {
+          "name": "CookieName",
+          "value": ".AspNetCore.Cookies",
+          "type": "string"
+        },
+        {
+          "name": "Secure",
+          "value": "true",
+          "type": "bool"
+        },
+        {
+          "name": "HttpOnly",
+          "value": "true",
+          "type": "bool"
+        },
+        {
+          "name": "SameSite",
+          "value": "Lax",
+          "type": "string"
+        }
+      ],
+      "events": [
+        {
+          "label": "Authentication cookie sent",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "browser-storage",
+      "title": "Browser stores authentication cookie",
+      "activeNode": "storage",
+      "explanation": "The browser processes Set-Cookie and stores the cookie according to its expiration, domain, path and security attributes.",
+      "code": "// Browser processes Set-Cookie\n// Cookie stored according to its attributes\n\n// HttpOnly prevents JavaScript access.",
+      "activeLines": [
+        1,
+        2,
+        4
+      ],
+      "output": "Authentication cookie stored",
+      "variables": [
+        {
+          "name": "CookieStored",
+          "value": "true",
+          "type": "bool"
+        },
+        {
+          "name": "JavaScriptAccessible",
+          "value": "false",
+          "type": "bool"
+        }
+      ],
+      "events": [
+        {
+          "label": "Browser stores cookie",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "next-request",
+      "title": "Browser sends cookie on next request",
+      "activeNode": "request",
+      "explanation": "For a matching request, the browser automatically attaches the applicable authentication cookie.",
+      "code": "GET /account/profile HTTP/1.1\nHost: localhost:5001\nCookie: .AspNetCore.Cookies=<protected-value>",
+      "activeLines": [
+        1,
+        2,
+        3
+      ],
+      "output": "Cookie attached to request",
+      "variables": [
+        {
+          "name": "Path",
+          "value": "/account/profile",
+          "type": "PathString"
+        },
+        {
+          "name": "CookiePresent",
+          "value": "true",
+          "type": "bool"
+        }
+      ],
+      "events": [
+        {
+          "label": "Browser sends authentication cookie",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "validate-cookie",
+      "title": "Cookie handler validates the ticket",
+      "activeNode": "validation-cookie",
+      "explanation": "The cookie authentication handler unprotects the ticket and checks its validity and expiration before restoring the principal.",
+      "code": "app.UseAuthentication();\n\n// Cookie handler reads and unprotects\n// the authentication ticket.\n// Validate principal and expiration.",
+      "activeLines": [
+        1,
+        3,
+        4,
+        5
+      ],
+      "output": "Cookie ticket valid\nPrincipal restored",
+      "variables": [
+        {
+          "name": "TicketValid",
+          "value": "true",
+          "type": "bool"
+        },
+        {
+          "name": "Expired",
+          "value": "false",
+          "type": "bool"
+        },
+        {
+          "name": "IsAuthenticated",
+          "value": "true",
+          "type": "bool"
+        }
+      ],
+      "events": [
+        {
+          "label": "Cookie authentication succeeded",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "protected-endpoint",
+      "title": "Protected endpoint executes",
+      "activeNode": "endpoint",
+      "explanation": "The restored authenticated identity is available to authorization. If the endpoint's requirements are satisfied, the action executes.",
+      "code": "[Authorize]\n[HttpGet(\"profile\")]\npublic IActionResult Profile()\n{\n    return Ok(User.Identity?.Name);\n}",
+      "activeLines": [
+        1,
+        2,
+        3,
+        5
+      ],
+      "output": "Profile endpoint executed\nHTTP 200 OK",
+      "variables": [
+        {
+          "name": "User.Identity.Name",
+          "value": "admin",
+          "type": "string"
+        },
+        {
+          "name": "StatusCode",
+          "value": "200",
+          "type": "int"
+        }
+      ],
+      "events": [
+        {
+          "label": "Authenticated user accesses profile",
+          "kind": "success"
+        }
+      ]
+    }
+  ]
+}

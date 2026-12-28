@@ -1,0 +1,433 @@
+{
+  "id": "sql-select-query-processing",
+  "category": "SQL Server",
+  "posterTheme": "theme-violet",
+  "badge": "INTERACTIVE",
+  "title": "SELECT Query Processing",
+  "shortTitle": "SELECT Processing",
+  "summary": "Understand the logical processing order of a SELECT statement, including FROM, JOIN, WHERE, GROUP BY, HAVING, SELECT, DISTINCT, ORDER BY, and TOP.",
+  "nodes": [
+    {
+      "id": "from",
+      "label": "FROM",
+      "description": "Identifies the source tables and row sets."
+    },
+    {
+      "id": "join",
+      "label": "JOIN",
+      "description": "Combines rows from related sources."
+    },
+    {
+      "id": "where",
+      "label": "WHERE",
+      "description": "Filters individual rows before grouping."
+    },
+    {
+      "id": "group",
+      "label": "GROUP BY",
+      "description": "Forms groups from the filtered rows."
+    },
+    {
+      "id": "having",
+      "label": "HAVING",
+      "description": "Filters groups after aggregation."
+    },
+    {
+      "id": "select",
+      "label": "SELECT",
+      "description": "Computes the requested output expressions."
+    },
+    {
+      "id": "distinct",
+      "label": "DISTINCT",
+      "description": "Removes duplicate result rows."
+    },
+    {
+      "id": "order",
+      "label": "ORDER BY",
+      "description": "Sorts the resulting rows."
+    },
+    {
+      "id": "top",
+      "label": "TOP",
+      "description": "Limits the returned rows."
+    },
+    {
+      "id": "result",
+      "label": "Final Result",
+      "description": "Produces the result set."
+    }
+  ],
+  "steps": [
+    {
+      "id": "from-source",
+      "title": "Identify the FROM Source",
+      "activeNode": "from",
+      "explanation": "The logical processing of a SELECT statement begins with the FROM clause. SQL Server identifies the source tables, views, and table expressions required by the query.",
+      "code": "SELECT *\n          FROM Employees;",
+      "activeLines": [
+        1,
+        2
+      ],
+      "output": "Source identified: Employees\nRows available: 8",
+      "variables": [
+        {
+          "name": "source",
+          "value": "Employees",
+          "type": "Table"
+        },
+        {
+          "name": "sourceRows",
+          "value": "8",
+          "type": "int"
+        }
+      ],
+      "events": [
+        {
+          "label": "FROM source identified",
+          "kind": "success"
+        },
+        {
+          "label": "Source row set prepared",
+          "kind": "info"
+        }
+      ]
+    },
+    {
+      "id": "join-tables",
+      "title": "Combine Tables with JOIN",
+      "activeNode": "join",
+      "explanation": "JOIN combines rows from multiple sources according to a join condition. The logical result depends on the join type and matching rows.",
+      "code": "SELECT e.Name, d.DepartmentName\n          FROM Employees e\n          INNER JOIN Departments d\n              ON e.DepartmentId = d.DepartmentId;",
+      "activeLines": [
+        1,
+        2,
+        3,
+        4
+      ],
+      "output": "Employees joined with Departments\nMatching rows retained",
+      "variables": [
+        {
+          "name": "leftSource",
+          "value": "Employees",
+          "type": "Table"
+        },
+        {
+          "name": "rightSource",
+          "value": "Departments",
+          "type": "Table"
+        },
+        {
+          "name": "joinType",
+          "value": "INNER JOIN",
+          "type": "string"
+        }
+      ],
+      "events": [
+        {
+          "label": "Join condition evaluated",
+          "kind": "success"
+        },
+        {
+          "label": "Related rows combined",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "where-filter",
+      "title": "Filter Rows with WHERE",
+      "activeNode": "where",
+      "explanation": "WHERE filters individual rows before grouping and aggregation. Rows that do not satisfy the predicate are removed from the logical result.",
+      "code": "SELECT *\n          FROM Employees\n          WHERE Salary > 50000;",
+      "activeLines": [
+        1,
+        2,
+        3
+      ],
+      "output": "Rows before filter: 8\nRows after filter: 5",
+      "variables": [
+        {
+          "name": "predicate",
+          "value": "Salary > 50000",
+          "type": "Expression"
+        },
+        {
+          "name": "rowsRemaining",
+          "value": "5",
+          "type": "int"
+        }
+      ],
+      "events": [
+        {
+          "label": "WHERE predicate evaluated",
+          "kind": "success"
+        },
+        {
+          "label": "Nonmatching rows removed",
+          "kind": "info"
+        }
+      ]
+    },
+    {
+      "id": "group-rows",
+      "title": "Group Rows with GROUP BY",
+      "activeNode": "group",
+      "explanation": "GROUP BY forms groups based on one or more expressions. Aggregate functions such as COUNT, SUM, AVG, MIN, and MAX can calculate values for each group.",
+      "code": "SELECT DepartmentId,\n                 COUNT(*) AS EmployeeCount\n          FROM Employees\n          GROUP BY DepartmentId;",
+      "activeLines": [
+        1,
+        2,
+        3,
+        4
+      ],
+      "output": "Department 10: 3 employees\nDepartment 20: 4 employees\nDepartment 30: 1 employee",
+      "variables": [
+        {
+          "name": "groupKey",
+          "value": "DepartmentId",
+          "type": "int"
+        },
+        {
+          "name": "aggregate",
+          "value": "COUNT(*)",
+          "type": "Function"
+        },
+        {
+          "name": "groupCount",
+          "value": "3",
+          "type": "int"
+        }
+      ],
+      "events": [
+        {
+          "label": "Rows grouped",
+          "kind": "success"
+        },
+        {
+          "label": "Aggregate values calculated",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "having-filter",
+      "title": "Filter Groups with HAVING",
+      "activeNode": "having",
+      "explanation": "HAVING filters groups after GROUP BY has formed them. Unlike WHERE, it can filter using aggregate results such as COUNT or SUM.",
+      "code": "SELECT DepartmentId,\n                 COUNT(*) AS EmployeeCount\n          FROM Employees\n          GROUP BY DepartmentId\n          HAVING COUNT(*) >= 2;",
+      "activeLines": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "output": "Groups before HAVING: 3\nGroups after HAVING: 2",
+      "variables": [
+        {
+          "name": "havingPredicate",
+          "value": "COUNT(*) >= 2",
+          "type": "Expression"
+        },
+        {
+          "name": "groupsRemaining",
+          "value": "2",
+          "type": "int"
+        }
+      ],
+      "events": [
+        {
+          "label": "Aggregate predicate evaluated",
+          "kind": "success"
+        },
+        {
+          "label": "Groups filtered",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "select-columns",
+      "title": "Evaluate SELECT Expressions",
+      "activeNode": "select",
+      "explanation": "The SELECT phase produces the requested columns and expressions from the logical row set. Column aliases become available for later logical processing such as ORDER BY, subject to SQL Server's rules.",
+      "code": "SELECT DepartmentId,\n                 COUNT(*) AS EmployeeCount,\n                 AVG(Salary) AS AverageSalary\n          FROM Employees\n          GROUP BY DepartmentId;",
+      "activeLines": [
+        1,
+        2,
+        3
+      ],
+      "output": "Output expressions evaluated\nDepartmentId, EmployeeCount, AverageSalary",
+      "variables": [
+        {
+          "name": "outputColumns",
+          "value": "3",
+          "type": "int"
+        },
+        {
+          "name": "aggregate1",
+          "value": "COUNT",
+          "type": "Function"
+        },
+        {
+          "name": "aggregate2",
+          "value": "AVG",
+          "type": "Function"
+        }
+      ],
+      "events": [
+        {
+          "label": "SELECT expressions evaluated",
+          "kind": "success"
+        },
+        {
+          "label": "Output columns formed",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "distinct-results",
+      "title": "Remove Duplicates with DISTINCT",
+      "activeNode": "distinct",
+      "explanation": "DISTINCT removes duplicate rows from the projected result. It applies to the complete selected row, not independently to each selected column.",
+      "code": "SELECT DISTINCT DepartmentId\n          FROM Employees;",
+      "activeLines": [
+        1,
+        2
+      ],
+      "output": "Distinct department values:\n10\n20\n30",
+      "variables": [
+        {
+          "name": "inputRows",
+          "value": "8",
+          "type": "int"
+        },
+        {
+          "name": "distinctRows",
+          "value": "3",
+          "type": "int"
+        }
+      ],
+      "events": [
+        {
+          "label": "Duplicate rows identified",
+          "kind": "info"
+        },
+        {
+          "label": "Distinct result produced",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "order-results",
+      "title": "Sort Results with ORDER BY",
+      "activeNode": "order",
+      "explanation": "ORDER BY sorts the final logical result. Without ORDER BY, SQL Server does not guarantee the order of returned rows.",
+      "code": "SELECT EmployeeId, Name, Salary\n          FROM Employees\n          ORDER BY Salary DESC;",
+      "activeLines": [
+        1,
+        2,
+        3
+      ],
+      "output": "Rows sorted by Salary\nDirection: DESC",
+      "variables": [
+        {
+          "name": "sortColumn",
+          "value": "Salary",
+          "type": "string"
+        },
+        {
+          "name": "sortDirection",
+          "value": "DESC",
+          "type": "string"
+        }
+      ],
+      "events": [
+        {
+          "label": "Sort operation applied",
+          "kind": "success"
+        },
+        {
+          "label": "Result order established",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "top-results",
+      "title": "Limit Rows with TOP",
+      "activeNode": "top",
+      "explanation": "TOP limits the number or percentage of rows returned. When the selected rows must be predictable, use TOP with ORDER BY. WITH TIES can include additional rows that share the last ordering value.",
+      "code": "SELECT TOP (3)\n                 EmployeeId, Name, Salary\n          FROM Employees\n          ORDER BY Salary DESC;",
+      "activeLines": [
+        1,
+        2,
+        3,
+        4
+      ],
+      "output": "Top 3 employees selected\nHighest salaries returned",
+      "variables": [
+        {
+          "name": "topCount",
+          "value": "3",
+          "type": "int"
+        },
+        {
+          "name": "rowsReturned",
+          "value": "3",
+          "type": "int"
+        }
+      ],
+      "events": [
+        {
+          "label": "TOP applied",
+          "kind": "success"
+        },
+        {
+          "label": "Result limited",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "final-result",
+      "title": "Return the Final Result Set",
+      "activeNode": "result",
+      "explanation": "The final logical result is returned to the client. Remember that logical processing order describes query semantics, not necessarily the physical order of operations chosen by the SQL Server optimizer.",
+      "code": "SELECT TOP (3)\n                 EmployeeId, Name, Salary\n          FROM Employees\n          WHERE Salary > 50000\n          ORDER BY Salary DESC;",
+      "activeLines": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "output": "SELECT processing completed\nTop qualifying rows returned",
+      "variables": [
+        {
+          "name": "resultStatus",
+          "value": "Completed",
+          "type": "string"
+        },
+        {
+          "name": "ordering",
+          "value": "Salary DESC",
+          "type": "string"
+        }
+      ],
+      "events": [
+        {
+          "label": "Final result generated",
+          "kind": "success"
+        },
+        {
+          "label": "SELECT processing completed",
+          "kind": "success"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,180 @@
+{
+  "id": "dotnet-human-approval-workflow",
+  "category": ".NET & AI Integration",
+  "posterTheme": "theme-purple",
+  "badge": "INTERACTIVE",
+  "title": "Human Approval Gates in .NET AI Workflows",
+  "shortTitle": ".NET Human Approval",
+  "summary": "Pause sensitive .NET AI actions at an approval checkpoint, persist pending state, resume on human approval or rejection, and execute with full auditability.",
+  "nodes": [
+    {
+      "id": "propose",
+      "label": "Propose Sensitive Action",
+      "description": "AI prepares state-changing or external action"
+    },
+    {
+      "id": "checkpoint",
+      "label": "Persist Approval State",
+      "description": "Saves pending request and correlation ID"
+    },
+    {
+      "id": "review-api",
+      "label": "Approver Decision",
+      "description": "Reviewer approves or rejects via app/API"
+    },
+    {
+      "id": "resume",
+      "label": "Resume or Abort",
+      "description": "Continues pipeline only if approved"
+    },
+    {
+      "id": "audit",
+      "label": "Execute & Audit",
+      "description": "Runs action and records approver details"
+    }
+  ],
+  "steps": [
+    {
+      "id": "ha-prop",
+      "title": "Identify a side-effecting AI action",
+      "activeNode": "propose",
+      "explanation": "When an AI workflow proposes an action with real-world impact—such as disabling a user account or sending a customer email—hold execution behind an approval gate.",
+      "code": "var action = new PendingApprovalAction(\n    ActionId: Guid.NewGuid(),\n    ToolName: \"DisableUserAccount\",\n    TargetUserId: req.TargetUserId);",
+      "activeLines": [
+        1,
+        2,
+        3,
+        4
+      ],
+      "output": "Created PendingApprovalAction for DisableUserAccount",
+      "variables": [
+        {
+          "name": "ToolName",
+          "value": "DisableUserAccount",
+          "type": "string"
+        },
+        {
+          "name": "RequiresApproval",
+          "value": "true",
+          "type": "bool"
+        }
+      ],
+      "events": [
+        {
+          "label": "Sensitive action flagged for approval",
+          "kind": "warning"
+        }
+      ]
+    },
+    {
+      "id": "ha-save",
+      "title": "Persist pending approval record in store/DB",
+      "activeNode": "checkpoint",
+      "explanation": "Store the pending action, payload, and workflow state so the request can complete without blocking a thread while waiting for a human.",
+      "code": "await approvalStore.CreatePendingAsync(action, ct);\nreturn Results.Accepted($\"/api/approvals/{action.ActionId}\", new { action.ActionId, status = \"PendingApproval\" });",
+      "activeLines": [
+        1,
+        2
+      ],
+      "output": "HTTP 202 Accepted — saved pending approval state",
+      "variables": [
+        {
+          "name": "StatusCode",
+          "value": "202",
+          "type": "int"
+        },
+        {
+          "name": "ApprovalStatus",
+          "value": "PendingApproval",
+          "type": "state"
+        }
+      ],
+      "events": [
+        {
+          "label": "Approval checkpoint persisted",
+          "kind": "info"
+        }
+      ]
+    },
+    {
+      "id": "ha-dec",
+      "title": "Approver submits decision through .NET endpoint",
+      "activeNode": "review-api",
+      "explanation": "An authorized reviewer approves or rejects the pending action, recording their user ID and timestamp.",
+      "code": "var record = await approvalStore.RecordDecisionAsync(\n    approvalId, approved: true, approverId: currentUser.Id, ct);",
+      "activeLines": [
+        1,
+        2
+      ],
+      "output": "Recorded approval decision by the signed-in approver",
+      "variables": [
+        {
+          "name": "Approved",
+          "value": "true",
+          "type": "bool"
+        }
+      ],
+      "events": [
+        {
+          "label": "Approver decision recorded",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "ha-res",
+      "title": "Check approval status before resuming",
+      "activeNode": "resume",
+      "explanation": "If rejected or expired, stop the action cleanly; if approved, resume the workflow step.",
+      "code": "if (!record.Approved)\n    return Results.Ok(new { status = \"Rejected\" });",
+      "activeLines": [
+        1,
+        2
+      ],
+      "output": "Approval verified — proceeding to execution",
+      "variables": [
+        {
+          "name": "CanExecute",
+          "value": "true",
+          "type": "bool"
+        }
+      ],
+      "events": [
+        {
+          "label": "Workflow resumed after approval",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "ha-exec",
+      "title": "Execute action and write immutable audit log",
+      "activeNode": "audit",
+      "explanation": "Perform the underlying operation and log who approved it, who requested it, and when it ran.",
+      "code": "await adminService.DisableUserAsync(record.TargetUserId, ct);\nawait auditLog.WriteAsync($\"Approved by {record.ApproverId}: disabled {record.TargetUserId}\", ct);",
+      "activeLines": [
+        1,
+        2
+      ],
+      "output": "Action executed and audit entry persisted",
+      "variables": [
+        {
+          "name": "Executed",
+          "value": "true",
+          "type": "bool"
+        },
+        {
+          "name": "AuditWritten",
+          "value": "true",
+          "type": "bool"
+        }
+      ],
+      "events": [
+        {
+          "label": "Approved action completed and audited",
+          "kind": "success"
+        }
+      ]
+    }
+  ]
+}

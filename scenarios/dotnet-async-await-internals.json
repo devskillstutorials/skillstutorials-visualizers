@@ -1,0 +1,268 @@
+{
+  "id": "dotnet-async-await-internals",
+  "category": "C# and .NET Internals",
+  "posterTheme": "theme-blue",
+  "badge": "INTERACTIVE",
+  "title": "Async/Await Internals",
+  "shortTitle": "Async/Await Internals",
+  "summary": "Trace the compiler-generated async state machine, await suspension, continuation and task completion.",
+  "nodes": [
+    {
+      "id": "caller",
+      "label": "Caller",
+      "description": "Invokes async method"
+    },
+    {
+      "id": "method",
+      "label": "Async Method",
+      "description": "Runs until incomplete await"
+    },
+    {
+      "id": "state",
+      "label": "State Machine",
+      "description": "Tracks execution state"
+    },
+    {
+      "id": "task",
+      "label": "Awaited Task",
+      "description": "Represents asynchronous work"
+    },
+    {
+      "id": "suspend",
+      "label": "Suspension",
+      "description": "Yields control to caller"
+    },
+    {
+      "id": "continuation",
+      "label": "Continuation",
+      "description": "Resumes method execution"
+    },
+    {
+      "id": "complete",
+      "label": "Completion",
+      "description": "Publishes result or exception"
+    }
+  ],
+  "steps": [
+    {
+      "id": "invoke",
+      "title": "Caller invokes an async method",
+      "activeNode": "caller",
+      "explanation": "Calling an async method begins executing it synchronously until it completes or reaches an await whose operation is incomplete. async does not automatically create a new thread.",
+      "code": "Task<string> task = LoadAsync();\nConsole.WriteLine(\"Caller continues\");",
+      "activeLines": [
+        1,
+        2
+      ],
+      "output": "Async method invoked; caller continues",
+      "variables": [
+        {
+          "name": "task",
+          "value": "Task<string>",
+          "type": "Task"
+        },
+        {
+          "name": "MethodStarted",
+          "value": "true",
+          "type": "bool"
+        }
+      ],
+      "events": [
+        {
+          "label": "Async invocation started",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "prefix",
+      "title": "Statements before await execute synchronously",
+      "activeNode": "method",
+      "explanation": "The synchronous prefix runs on the calling thread. The method proceeds until an incomplete await or completion.",
+      "code": "async Task<string> LoadAsync()\n{\n    Console.WriteLine(\"Before await\");\n    await Task.Delay(1000);\n    return \"Loaded\";\n}",
+      "activeLines": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "output": "Before await",
+      "variables": [
+        {
+          "name": "Execution",
+          "value": "Synchronous prefix",
+          "type": "phase"
+        },
+        {
+          "name": "DelayTask",
+          "value": "Pending",
+          "type": "Task"
+        }
+      ],
+      "events": [
+        {
+          "label": "Execution reached await",
+          "kind": "info"
+        }
+      ]
+    },
+    {
+      "id": "state-machine",
+      "title": "Compiler-generated state machine tracks progress",
+      "activeNode": "state",
+      "explanation": "The compiler transforms an async method into state-machine machinery that stores the state and values needed to resume after an incomplete await.",
+      "code": "async Task<string> LoadAsync()\n{\n    await Task.Delay(1000);\n    return \"Loaded\";\n}\n// Compiler generates state-machine machinery.",
+      "activeLines": [
+        1,
+        3,
+        4,
+        6
+      ],
+      "output": "Await point and continuation state recorded",
+      "variables": [
+        {
+          "name": "State",
+          "value": "Awaiting",
+          "type": "state"
+        },
+        {
+          "name": "ContinuationRegistered",
+          "value": "true",
+          "type": "bool"
+        }
+      ],
+      "events": [
+        {
+          "label": "State-machine behavior illustrated",
+          "kind": "info"
+        }
+      ]
+    },
+    {
+      "id": "await-check",
+      "title": "Await checks task completion",
+      "activeNode": "task",
+      "explanation": "The awaiter checks whether the operation has completed. If incomplete, continuation machinery is registered; await does not block the current thread waiting for the task.",
+      "code": "Task delay = Task.Delay(1000);\nif (!delay.IsCompleted)\n{\n    // Await arranges continuation machinery.\n}",
+      "activeLines": [
+        1,
+        2,
+        3,
+        4
+      ],
+      "output": "Delay task is incomplete",
+      "variables": [
+        {
+          "name": "IsCompleted",
+          "value": "false",
+          "type": "bool"
+        },
+        {
+          "name": "AwaitBehavior",
+          "value": "Register continuation",
+          "type": "operation"
+        }
+      ],
+      "events": [
+        {
+          "label": "Awaitable is pending",
+          "kind": "info"
+        }
+      ]
+    },
+    {
+      "id": "suspend",
+      "title": "Async method suspends and returns its task",
+      "activeNode": "suspend",
+      "explanation": "The state machine records where execution should resume. The async method returns an incomplete Task to the caller, allowing the current thread to do other work.",
+      "code": "Task<string> task = LoadAsync();\nConsole.WriteLine(task.IsCompleted);",
+      "activeLines": [
+        1,
+        2
+      ],
+      "output": "False",
+      "variables": [
+        {
+          "name": "Task",
+          "value": "Incomplete",
+          "type": "Task<string>"
+        },
+        {
+          "name": "CallerThreadBlocked",
+          "value": "false",
+          "type": "bool"
+        }
+      ],
+      "events": [
+        {
+          "label": "Control returned to caller",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "resume",
+      "title": "Continuation resumes after awaited operation completes",
+      "activeNode": "continuation",
+      "explanation": "When the awaited operation completes, the continuation is scheduled according to the awaiter and captured-context rules. The state machine resumes after the await.",
+      "code": "await Task.Delay(1000);\nConsole.WriteLine(\"After await\");",
+      "activeLines": [
+        1,
+        2
+      ],
+      "output": "After await",
+      "variables": [
+        {
+          "name": "DelayCompleted",
+          "value": "true",
+          "type": "bool"
+        },
+        {
+          "name": "State",
+          "value": "Resumed",
+          "type": "state"
+        }
+      ],
+      "events": [
+        {
+          "label": "Continuation resumed",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "complete",
+      "title": "Async method completes its returned task",
+      "activeNode": "complete",
+      "explanation": "Returning a value completes Task<T>. Exceptions are represented by a faulted task and are rethrown when the task is awaited.",
+      "code": "async Task<string> LoadAsync()\n{\n    await Task.Delay(1000);\n    return \"Loaded\";\n}\nstring message = await LoadAsync();",
+      "activeLines": [
+        1,
+        3,
+        4,
+        6
+      ],
+      "output": "Loaded",
+      "variables": [
+        {
+          "name": "TaskStatus",
+          "value": "RanToCompletion",
+          "type": "TaskStatus"
+        },
+        {
+          "name": "Result",
+          "value": "Loaded",
+          "type": "string"
+        }
+      ],
+      "events": [
+        {
+          "label": "Task completed with result",
+          "kind": "success"
+        }
+      ]
+    }
+  ]
+}

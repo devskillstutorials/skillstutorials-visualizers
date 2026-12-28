@@ -1,0 +1,229 @@
+{
+  "id": "sync-vs-async-communication",
+  "category": "Distributed Systems and Resilience",
+  "posterTheme": "theme-indigo",
+  "badge": "INTERACTIVE",
+  "title": "Synchronous vs Asynchronous Communication",
+  "shortTitle": "Sync vs Async",
+  "summary": "Compare a direct request-response call with message-based asynchronous communication, including coupling, waiting and delivery behavior.",
+  "nodes": [
+    {
+      "id": "caller",
+      "label": "Calling Service",
+      "description": "Initiates work"
+    },
+    {
+      "id": "sync-call",
+      "label": "Synchronous Call",
+      "description": "Waits for response"
+    },
+    {
+      "id": "target",
+      "label": "Target Service",
+      "description": "Processes request"
+    },
+    {
+      "id": "broker",
+      "label": "Message Broker",
+      "description": "Accepts message"
+    },
+    {
+      "id": "consumer",
+      "label": "Async Consumer",
+      "description": "Processes later"
+    },
+    {
+      "id": "result",
+      "label": "Outcome",
+      "description": "Returns or publishes result"
+    }
+  ],
+  "steps": [
+    {
+      "id": "initiate",
+      "title": "Caller starts an inter-service operation",
+      "activeNode": "caller",
+      "explanation": "A service needs another component to perform work. The communication style determines whether the caller waits for a direct response or hands off a message.",
+      "code": "// Caller needs inventory availability\nvar request = new StockCheckRequest(42, 2);",
+      "activeLines": [
+        1,
+        2
+      ],
+      "output": "Operation initiated",
+      "variables": [
+        {
+          "name": "Operation",
+          "value": "Check stock",
+          "type": "request"
+        },
+        {
+          "name": "Quantity",
+          "value": "2",
+          "type": "int"
+        }
+      ],
+      "events": [
+        {
+          "label": "Caller starts an inter-service operation",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "sync-send",
+      "title": "Synchronous request waits for target response",
+      "activeNode": "sync-call",
+      "explanation": "In synchronous request-response communication, the caller waits for the remote operation to return or fail. The call is subject to network latency and timeout behavior.",
+      "code": "using var response = await httpClient.GetAsync(\n    \"/api/stock/42\", cancellationToken);\nresponse.EnsureSuccessStatusCode();",
+      "activeLines": [
+        1,
+        2,
+        3
+      ],
+      "output": "Caller awaits HTTP response",
+      "variables": [
+        {
+          "name": "Communication",
+          "value": "HTTP request-response",
+          "type": "sync"
+        },
+        {
+          "name": "CallerWaiting",
+          "value": "true",
+          "type": "state"
+        }
+      ],
+      "events": [
+        {
+          "label": "Synchronous request waits for target response",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "sync-process",
+      "title": "Target processes and responds",
+      "activeNode": "target",
+      "explanation": "The target service processes the request and returns a response. The caller can make an immediate decision using that response, but both services are available dependencies during the call.",
+      "code": "var stock = await response.Content\n    .ReadFromJsonAsync<StockDto>(cancellationToken);\nreturn stock?.Available >= 2;",
+      "activeLines": [
+        1,
+        2,
+        3
+      ],
+      "output": "Availability response returned",
+      "variables": [
+        {
+          "name": "Available",
+          "value": "12",
+          "type": "int"
+        },
+        {
+          "name": "Decision",
+          "value": "Can fulfill",
+          "type": "result"
+        }
+      ],
+      "events": [
+        {
+          "label": "Target processes and responds",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "async-publish",
+      "title": "Caller publishes an asynchronous message",
+      "activeNode": "broker",
+      "explanation": "In asynchronous messaging, the producer sends a message to a broker or durable transport and can continue after successful handoff. Broker acceptance is not the same as consumer completion.",
+      "code": "await bus.PublishAsync(\n    new StockReservationRequested(orderId, 42, 2),\n    cancellationToken);",
+      "activeLines": [
+        1,
+        2,
+        3
+      ],
+      "output": "Message accepted for delivery",
+      "variables": [
+        {
+          "name": "Message",
+          "value": "StockReservationRequested",
+          "type": "event"
+        },
+        {
+          "name": "ProducerWaitsForConsumer",
+          "value": "false",
+          "type": "bool"
+        }
+      ],
+      "events": [
+        {
+          "label": "Caller publishes an asynchronous message",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "async-consume",
+      "title": "Consumer processes message independently",
+      "activeNode": "consumer",
+      "explanation": "A consumer receives and processes the message later. Processing may be retried, duplicated or delayed depending on transport guarantees and configuration.",
+      "code": "public async Task Handle(StockReservationRequested message)\n{\n    await _inventory.Reserve(message.ProductId,\n        message.Quantity);\n}",
+      "activeLines": [
+        1,
+        2,
+        3,
+        4
+      ],
+      "output": "Consumer processes reservation request",
+      "variables": [
+        {
+          "name": "Consumer",
+          "value": "InventoryWorker",
+          "type": "service"
+        },
+        {
+          "name": "Processing",
+          "value": "Asynchronous",
+          "type": "mode"
+        }
+      ],
+      "events": [
+        {
+          "label": "Consumer processes message independently",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "compare-outcome",
+      "title": "Choose communication based on workflow needs",
+      "activeNode": "result",
+      "explanation": "Synchronous calls suit immediate query or decision needs. Asynchronous messaging helps decouple workloads and absorb bursts, but requires correlation, idempotency and eventual-consistency handling.",
+      "code": "// Sync: await response for immediate decision\n// Async: publish message, process independently\n// Correlate later result with OrderId.",
+      "activeLines": [
+        1,
+        2,
+        3
+      ],
+      "output": "Communication trade-offs identified",
+      "variables": [
+        {
+          "name": "Sync",
+          "value": "Immediate response",
+          "type": "characteristic"
+        },
+        {
+          "name": "Async",
+          "value": "Independent processing",
+          "type": "characteristic"
+        }
+      ],
+      "events": [
+        {
+          "label": "Choose communication based on workflow needs",
+          "kind": "success"
+        }
+      ]
+    }
+  ]
+}

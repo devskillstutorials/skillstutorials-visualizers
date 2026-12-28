@@ -1,0 +1,264 @@
+{
+  "id": "cqrs",
+  "category": "Architecture and Design Patterns",
+  "posterTheme": "theme-indigo",
+  "badge": "INTERACTIVE",
+  "title": "CQRS",
+  "shortTitle": "CQRS",
+  "summary": "Separate commands that change state from queries that read state, and trace how each request reaches its handler.",
+  "nodes": [
+    {
+      "id": "client",
+      "label": "Client",
+      "description": "Sends command or query"
+    },
+    {
+      "id": "endpoint",
+      "label": "API Endpoint",
+      "description": "Routes request"
+    },
+    {
+      "id": "command",
+      "label": "Command",
+      "description": "Represents a state change"
+    },
+    {
+      "id": "query",
+      "label": "Query",
+      "description": "Represents a read request"
+    },
+    {
+      "id": "handler",
+      "label": "Handler",
+      "description": "Processes request"
+    },
+    {
+      "id": "store",
+      "label": "Data Store",
+      "description": "Reads or writes data"
+    },
+    {
+      "id": "result",
+      "label": "Result",
+      "description": "Returns outcome"
+    }
+  ],
+  "steps": [
+    {
+      "id": "incoming",
+      "title": "Client submits a request",
+      "activeNode": "client",
+      "explanation": "CQRS distinguishes requests that change state from requests that retrieve data. The distinction can be used without separate databases.",
+      "code": "POST /api/orders\n{ \"customerId\": 42 }",
+      "activeLines": [
+        1,
+        2
+      ],
+      "output": "Create-order request received",
+      "variables": [
+        {
+          "name": "RequestType",
+          "value": "Command",
+          "type": "classification"
+        },
+        {
+          "name": "CustomerId",
+          "value": "42",
+          "type": "int"
+        }
+      ],
+      "events": [
+        {
+          "label": "Client submits a request",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "route-command",
+      "title": "Endpoint routes a command",
+      "activeNode": "endpoint",
+      "explanation": "A command expresses an intention to change application state. It is routed to a command handler that owns the operation.",
+      "code": "public sealed record CreateOrderCommand(int CustomerId);\n\nvar command = new CreateOrderCommand(42);\nawait _sender.Send(command);",
+      "activeLines": [
+        1,
+        3,
+        4
+      ],
+      "output": "Command dispatched",
+      "variables": [
+        {
+          "name": "Message",
+          "value": "CreateOrderCommand",
+          "type": "type"
+        },
+        {
+          "name": "Intent",
+          "value": "Create order",
+          "type": "command"
+        }
+      ],
+      "events": [
+        {
+          "label": "Endpoint routes a command",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "command-message",
+      "title": "The command carries the intent",
+      "activeNode": "command",
+      "explanation": "The command is a small message that describes the change to make. It holds data, not behaviour.",
+      "code": "public sealed record CreateOrderCommand(int CustomerId);",
+      "output": "CreateOrderCommand ready for its handler",
+      "variables": [
+        {
+          "name": "CustomerId",
+          "value": "42",
+          "type": "int"
+        }
+      ],
+      "events": [
+        {
+          "label": "Command created",
+          "kind": "success"
+        }
+      ],
+      "activeLines": [
+        1
+      ]
+    },
+    {
+      "id": "command-handler",
+      "title": "Command handler performs state change",
+      "activeNode": "handler",
+      "explanation": "The command handler validates the request, invokes domain behavior and persists the resulting state.",
+      "code": "public async Task<int> Handle(\n    CreateOrderCommand command,\n    CancellationToken ct)\n{\n    var order = Order.Create(command.CustomerId);\n    _db.Orders.Add(order);\n    await _db.SaveChangesAsync(ct);\n    return order.Id;\n}",
+      "activeLines": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7
+      ],
+      "output": "Order created and persisted",
+      "variables": [
+        {
+          "name": "Operation",
+          "value": "Write",
+          "type": "command"
+        },
+        {
+          "name": "Saved",
+          "value": "true",
+          "type": "bool"
+        }
+      ],
+      "events": [
+        {
+          "label": "Command handler performs state change",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "route-query",
+      "title": "Client submits a query",
+      "activeNode": "query",
+      "explanation": "A query requests information and should not change application state. Query handlers can be optimized for the shape of the read model.",
+      "code": "public sealed record GetOrderQuery(int OrderId);\n\nvar result = await _sender.Send(\n    new GetOrderQuery(501));",
+      "activeLines": [
+        1,
+        3,
+        4
+      ],
+      "output": "Query dispatched",
+      "variables": [
+        {
+          "name": "Message",
+          "value": "GetOrderQuery",
+          "type": "type"
+        },
+        {
+          "name": "Intent",
+          "value": "Read order",
+          "type": "query"
+        }
+      ],
+      "events": [
+        {
+          "label": "Client submits a query",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "query-handler",
+      "title": "Query handler reads data",
+      "activeNode": "store",
+      "explanation": "The query handler retrieves and projects data for the caller. It can use no-tracking queries or a specialized read model.",
+      "code": "public async Task<OrderDto?> Handle(\n    GetOrderQuery query,\n    CancellationToken ct)\n{\n    return await _db.Orders.AsNoTracking()\n        .Where(x => x.Id == query.OrderId)\n        .Select(x => new OrderDto(x.Id, x.Total))\n        .SingleOrDefaultAsync(ct);\n}",
+      "activeLines": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7
+      ],
+      "output": "Read model retrieved",
+      "variables": [
+        {
+          "name": "Operation",
+          "value": "Read",
+          "type": "query"
+        },
+        {
+          "name": "Tracking",
+          "value": "Disabled",
+          "type": "EF Core"
+        }
+      ],
+      "events": [
+        {
+          "label": "Query handler reads data",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "return-result",
+      "title": "Command and query return their outcomes",
+      "activeNode": "result",
+      "explanation": "Commands commonly return an identifier or outcome, while queries return data. Separate read and write models are optional architectural choices, not mandatory CQRS requirements.",
+      "code": "int orderId = await _sender.Send(command);\nOrderDto? order = await _sender.Send(query);",
+      "activeLines": [
+        1,
+        2
+      ],
+      "output": "Command result and query result delivered",
+      "variables": [
+        {
+          "name": "CommandResult",
+          "value": "Order ID",
+          "type": "int"
+        },
+        {
+          "name": "QueryResult",
+          "value": "OrderDto",
+          "type": "DTO"
+        }
+      ],
+      "events": [
+        {
+          "label": "Command and query return their outcomes",
+          "kind": "success"
+        }
+      ]
+    }
+  ]
+}

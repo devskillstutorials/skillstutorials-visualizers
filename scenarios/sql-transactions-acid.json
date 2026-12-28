@@ -1,0 +1,372 @@
+{
+  "id": "sql-transactions-acid",
+  "category": "SQL Server",
+  "posterTheme": "theme-amber",
+  "badge": "INTERACTIVE",
+  "title": "Transactions and ACID",
+  "shortTitle": "Transactions & ACID",
+  "summary": "Explore Atomicity, Consistency, Isolation, and Durability through SQL Server transactions, COMMIT, ROLLBACK, and isolation behavior.",
+  "nodes": [
+    {
+      "id": "operation",
+      "label": "Business Operation",
+      "description": "Starts a group of related database changes."
+    },
+    {
+      "id": "begin",
+      "label": "BEGIN TRANSACTION",
+      "description": "Starts an explicit transaction."
+    },
+    {
+      "id": "atomicity",
+      "label": "Atomicity",
+      "description": "Ensures the transaction commits as a unit or rolls back."
+    },
+    {
+      "id": "consistency",
+      "label": "Consistency",
+      "description": "Maintains defined database constraints and rules."
+    },
+    {
+      "id": "isolation",
+      "label": "Isolation",
+      "description": "Controls how concurrent transactions interact."
+    },
+    {
+      "id": "durability",
+      "label": "Durability",
+      "description": "Makes committed changes recoverable."
+    },
+    {
+      "id": "commit",
+      "label": "COMMIT",
+      "description": "Commits the transaction."
+    },
+    {
+      "id": "rollback",
+      "label": "ROLLBACK",
+      "description": "Reverses uncommitted transaction changes."
+    }
+  ],
+  "steps": [
+    {
+      "id": "business-operation",
+      "title": "Start a Database Transaction Scenario",
+      "activeNode": "operation",
+      "explanation": "A bank transfer moves money between two accounts. The debit and credit must be treated as one logical operation so that a partial transfer does not leave the database inconsistent.",
+      "code": "-- Transfer 1000 from Account 1 to Account 2\n\n          UPDATE Accounts\n          SET Balance = Balance - 1000\n          WHERE AccountId = 1;\n\n          UPDATE Accounts\n          SET Balance = Balance + 1000\n          WHERE AccountId = 2;",
+      "activeLines": [
+        1,
+        3,
+        4,
+        5,
+        7,
+        8,
+        9
+      ],
+      "output": "Transfer requested\nDebit: 1000\nCredit: 1000",
+      "variables": [
+        {
+          "name": "sourceBalance",
+          "value": "10000",
+          "type": "decimal"
+        },
+        {
+          "name": "destinationBalance",
+          "value": "5000",
+          "type": "decimal"
+        },
+        {
+          "name": "transferAmount",
+          "value": "1000",
+          "type": "decimal"
+        }
+      ],
+      "events": [
+        {
+          "label": "Business operation identified",
+          "kind": "success"
+        },
+        {
+          "label": "Atomic execution required",
+          "kind": "info"
+        }
+      ]
+    },
+    {
+      "id": "begin-transaction",
+      "title": "Begin the Transaction",
+      "activeNode": "begin",
+      "explanation": "BEGIN TRANSACTION starts an explicit transaction. Subsequent statements participate in that transaction until it is committed or rolled back.",
+      "code": "BEGIN TRANSACTION;\n\n          UPDATE Accounts\n          SET Balance = Balance - 1000\n          WHERE AccountId = 1;",
+      "activeLines": [
+        1,
+        3,
+        4,
+        5
+      ],
+      "output": "Transaction started\nTransaction state: Active",
+      "variables": [
+        {
+          "name": "transaction",
+          "value": "Active",
+          "type": "string"
+        },
+        {
+          "name": "transactionCount",
+          "value": "1",
+          "type": "int"
+        }
+      ],
+      "events": [
+        {
+          "label": "BEGIN TRANSACTION executed",
+          "kind": "success"
+        },
+        {
+          "label": "Transaction active",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "atomicity",
+      "title": "Atomicity: All or Nothing",
+      "activeNode": "atomicity",
+      "explanation": "Atomicity means the transaction's changes are committed together or rolled back together. If the second update fails, the application can roll back the first update before the transaction is committed.",
+      "code": "BEGIN TRY\n              UPDATE Accounts\n              SET Balance = Balance - 1000\n              WHERE AccountId = 1;\n\n              UPDATE Accounts\n              SET Balance = Balance + 1000\n              WHERE AccountId = 2;\n\n              COMMIT TRANSACTION;\n          END TRY\n          BEGIN CATCH\n              IF XACT_STATE() <> 0\n                  ROLLBACK TRANSACTION;\n\n              THROW;\n          END CATCH;",
+      "activeLines": [
+        1,
+        2,
+        3,
+        4,
+        6,
+        7,
+        8,
+        10,
+        11,
+        12,
+        13,
+        14
+      ],
+      "output": "Both updates succeed → COMMIT\nAn error occurs → ROLLBACK",
+      "variables": [
+        {
+          "name": "atomicity",
+          "value": "All or nothing",
+          "type": "ACID"
+        },
+        {
+          "name": "errorHandling",
+          "value": "TRY / CATCH",
+          "type": "T-SQL"
+        }
+      ],
+      "events": [
+        {
+          "label": "Atomic operation defined",
+          "kind": "success"
+        },
+        {
+          "label": "Rollback path prepared",
+          "kind": "info"
+        }
+      ]
+    },
+    {
+      "id": "consistency",
+      "title": "Consistency: Preserve Database Rules",
+      "activeNode": "consistency",
+      "explanation": "Consistency means a successful transaction preserves the database rules and constraints that are enforced by the database. Business rules that are not represented by constraints must also be implemented correctly by the application or database logic.",
+      "code": "ALTER TABLE Accounts\n          ADD CONSTRAINT CK_Accounts_Balance\n          CHECK (Balance >= 0);\n\n          -- An update that makes Balance negative\n          -- is rejected by the CHECK constraint.",
+      "activeLines": [
+        1,
+        2,
+        3,
+        5,
+        6
+      ],
+      "output": "CHECK constraint configured\nNegative balance rejected",
+      "variables": [
+        {
+          "name": "constraint",
+          "value": "CK_Accounts_Balance",
+          "type": "CHECK"
+        },
+        {
+          "name": "rule",
+          "value": "Balance >= 0",
+          "type": "Expression"
+        },
+        {
+          "name": "consistency",
+          "value": "Enforced rule preserved",
+          "type": "string"
+        }
+      ],
+      "events": [
+        {
+          "label": "Database rule checked",
+          "kind": "success"
+        },
+        {
+          "label": "Invalid state rejected",
+          "kind": "warning"
+        }
+      ]
+    },
+    {
+      "id": "isolation",
+      "title": "Isolation: Control Concurrent Transactions",
+      "activeNode": "isolation",
+      "explanation": "Isolation controls how concurrent transactions see and affect one another. SQL Server supports isolation levels such as READ UNCOMMITTED, READ COMMITTED, REPEATABLE READ, SNAPSHOT, and SERIALIZABLE.",
+      "code": "SET TRANSACTION ISOLATION LEVEL\n              SERIALIZABLE;\n\n          BEGIN TRANSACTION;\n\n          SELECT Balance\n          FROM Accounts\n          WHERE AccountId = 1;\n\n          COMMIT TRANSACTION;",
+      "activeLines": [
+        1,
+        2,
+        4,
+        6,
+        7,
+        8,
+        10
+      ],
+      "output": "Isolation level: SERIALIZABLE\nTransaction started and completed",
+      "variables": [
+        {
+          "name": "isolationLevel",
+          "value": "SERIALIZABLE",
+          "type": "string"
+        },
+        {
+          "name": "concurrency",
+          "value": "Serializable semantics",
+          "type": "string"
+        }
+      ],
+      "events": [
+        {
+          "label": "Isolation level selected",
+          "kind": "success"
+        },
+        {
+          "label": "Transaction executed",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "durability",
+      "title": "Durability: Protect Committed Changes",
+      "activeNode": "durability",
+      "explanation": "Durability means committed changes are recoverable after a failure, supported by SQL Server's transaction log and recovery mechanisms. The exact guarantees and timing can be affected by options such as delayed durability.",
+      "code": "BEGIN TRANSACTION;\n\n          UPDATE Accounts\n          SET Balance = Balance - 1000\n          WHERE AccountId = 1;\n\n          COMMIT TRANSACTION;\n\n          -- SQL Server records commit information\n          -- in the transaction log.",
+      "activeLines": [
+        1,
+        3,
+        4,
+        5,
+        7,
+        9,
+        10
+      ],
+      "output": "Transaction committed\nCommit record logged",
+      "variables": [
+        {
+          "name": "commitStatus",
+          "value": "Committed",
+          "type": "string"
+        },
+        {
+          "name": "durability",
+          "value": "Log-based recovery",
+          "type": "string"
+        }
+      ],
+      "events": [
+        {
+          "label": "Commit completed",
+          "kind": "success"
+        },
+        {
+          "label": "Recovery information recorded",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "commit",
+      "title": "Commit the Transaction",
+      "activeNode": "commit",
+      "explanation": "COMMIT TRANSACTION completes the transaction and makes its changes permanent according to the configured durability behavior. The transaction's locks are released as appropriate when the transaction completes.",
+      "code": "BEGIN TRANSACTION;\n\n          UPDATE Accounts\n          SET Balance = Balance - 1000\n          WHERE AccountId = 1;\n\n          COMMIT TRANSACTION;",
+      "activeLines": [
+        1,
+        3,
+        4,
+        5,
+        7
+      ],
+      "output": "COMMIT executed\nTransaction completed successfully",
+      "variables": [
+        {
+          "name": "transactionState",
+          "value": "Committed",
+          "type": "string"
+        },
+        {
+          "name": "changes",
+          "value": "Persisted",
+          "type": "string"
+        }
+      ],
+      "events": [
+        {
+          "label": "Transaction committed",
+          "kind": "success"
+        },
+        {
+          "label": "Transaction completed",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "rollback",
+      "title": "Rollback When an Operation Fails",
+      "activeNode": "rollback",
+      "explanation": "ROLLBACK reverses the uncommitted changes in the transaction. It is commonly used in error handling to prevent partial operations from being committed.",
+      "code": "BEGIN TRANSACTION;\n\n          UPDATE Accounts\n          SET Balance = Balance - 1000\n          WHERE AccountId = 1;\n\n          -- Simulated failure\n          ROLLBACK TRANSACTION;",
+      "activeLines": [
+        1,
+        3,
+        4,
+        5,
+        7,
+        8
+      ],
+      "output": "Failure detected\nROLLBACK executed\nUncommitted changes reversed",
+      "variables": [
+        {
+          "name": "transactionState",
+          "value": "Rolled back",
+          "type": "string"
+        },
+        {
+          "name": "sourceBalance",
+          "value": "10000",
+          "type": "decimal"
+        }
+      ],
+      "events": [
+        {
+          "label": "Rollback executed",
+          "kind": "warning"
+        },
+        {
+          "label": "Uncommitted changes reversed",
+          "kind": "success"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,501 @@
+{
+  "id": "jwt-authentication",
+  "category": "ASP.NET Core Security",
+  "posterTheme": "theme-cyan",
+  "badge": "INTERACTIVE",
+  "title": "JWT Authentication Flow",
+  "shortTitle": "JWT Authentication",
+  "summary": "Follow login credentials through user validation, JWT generation, signing, token delivery, Bearer authentication and token validation for a protected API.",
+  "nodes": [
+    {
+      "id": "client",
+      "label": "Login Client",
+      "description": "Submits credentials"
+    },
+    {
+      "id": "endpoint",
+      "label": "Login Endpoint",
+      "description": "Receives login request"
+    },
+    {
+      "id": "validation",
+      "label": "User Validation",
+      "description": "Checks credentials"
+    },
+    {
+      "id": "claims",
+      "label": "Claims Creation",
+      "description": "Builds user claims"
+    },
+    {
+      "id": "generator",
+      "label": "JWT Generator",
+      "description": "Creates token"
+    },
+    {
+      "id": "signing",
+      "label": "Signing Credentials",
+      "description": "Signs JWT"
+    },
+    {
+      "id": "token",
+      "label": "Access Token",
+      "description": "Returns signed JWT"
+    },
+    {
+      "id": "api-client",
+      "label": "API Client",
+      "description": "Sends Bearer token"
+    },
+    {
+      "id": "handler",
+      "label": "JWT Bearer Handler",
+      "description": "Extracts token"
+    },
+    {
+      "id": "validation-token",
+      "label": "Token Validation",
+      "description": "Validates JWT"
+    },
+    {
+      "id": "principal",
+      "label": "ClaimsPrincipal",
+      "description": "Establishes identity"
+    },
+    {
+      "id": "api",
+      "label": "Protected API",
+      "description": "Executes endpoint"
+    }
+  ],
+  "steps": [
+    {
+      "id": "login-request",
+      "title": "Client submits login credentials",
+      "activeNode": "client",
+      "explanation": "The client sends the username and password to the authentication endpoint over HTTPS.",
+      "code": "POST /api/auth/login HTTP/1.1\nContent-Type: application/json\n\n{\n  \"username\": \"admin\",\n  \"password\": \"********\"\n}",
+      "activeLines": [
+        1,
+        2,
+        4,
+        5
+      ],
+      "output": "Login request submitted",
+      "variables": [
+        {
+          "name": "Username",
+          "value": "admin",
+          "type": "string"
+        },
+        {
+          "name": "Password",
+          "value": "********",
+          "type": "string"
+        }
+      ],
+      "events": [
+        {
+          "label": "Login request sent",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "login-endpoint",
+      "title": "Authentication endpoint receives request",
+      "activeNode": "endpoint",
+      "explanation": "The login endpoint receives the submitted credentials and passes them to the authentication service.",
+      "code": "[HttpPost(\"login\")]\npublic async Task<IActionResult> Login(\n    LoginRequest request)\n{\n    var result = await _authService.LoginAsync(request);\n}",
+      "activeLines": [
+        1,
+        2,
+        3,
+        5
+      ],
+      "output": "Login endpoint invoked",
+      "variables": [
+        {
+          "name": "Endpoint",
+          "value": "/api/auth/login",
+          "type": "route"
+        },
+        {
+          "name": "Request",
+          "value": "LoginRequest",
+          "type": "object"
+        }
+      ],
+      "events": [
+        {
+          "label": "Authentication endpoint invoked",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "user-validation",
+      "title": "User credentials are validated",
+      "activeNode": "validation",
+      "explanation": "The authentication service retrieves the user and verifies the supplied password using the configured password verification mechanism.",
+      "code": "var user = await _userManager\n    .FindByNameAsync(request.Username);\n\nif (user is null ||\n    !await _userManager.CheckPasswordAsync(\n        user, request.Password))\n{\n    return Unauthorized();\n}",
+      "activeLines": [
+        1,
+        2,
+        4,
+        5,
+        6,
+        7
+      ],
+      "output": "User found\nPassword verification succeeded",
+      "variables": [
+        {
+          "name": "UserExists",
+          "value": "true",
+          "type": "bool"
+        },
+        {
+          "name": "PasswordValid",
+          "value": "true",
+          "type": "bool"
+        },
+        {
+          "name": "Authentication",
+          "value": "Succeeded",
+          "type": "result"
+        }
+      ],
+      "events": [
+        {
+          "label": "Credentials validated",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "claims-creation",
+      "title": "User claims are created",
+      "activeNode": "claims",
+      "explanation": "The application creates claims representing the user identity and any relevant roles or permissions.",
+      "code": "var claims = new List<Claim>\n{\n    new(ClaimTypes.NameIdentifier, user.Id),\n    new(ClaimTypes.Name, user.UserName!),\n    new(ClaimTypes.Role, \"Admin\")\n};",
+      "activeLines": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "output": "3 claims prepared",
+      "variables": [
+        {
+          "name": "NameIdentifier",
+          "value": "101",
+          "type": "claim"
+        },
+        {
+          "name": "Name",
+          "value": "admin",
+          "type": "claim"
+        },
+        {
+          "name": "Role",
+          "value": "Admin",
+          "type": "claim"
+        }
+      ],
+      "events": [
+        {
+          "label": "Claims collection created",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "jwt-generator",
+      "title": "JWT token is constructed",
+      "activeNode": "generator",
+      "explanation": "The application prepares the token descriptor with claims, issuer, audience, expiration and signing credentials.",
+      "code": "var token = new JwtSecurityToken(\n    issuer: configuration[\"Jwt:Issuer\"],\n    audience: configuration[\"Jwt:Audience\"],\n    claims: claims,\n    expires: DateTime.UtcNow.AddMinutes(30),\n    signingCredentials: credentials\n);",
+      "activeLines": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7
+      ],
+      "output": "JWT payload and header prepared",
+      "variables": [
+        {
+          "name": "Issuer",
+          "value": "SkillsTutorials",
+          "type": "string"
+        },
+        {
+          "name": "Audience",
+          "value": "SkillsTutorialsApi",
+          "type": "string"
+        },
+        {
+          "name": "Expiration",
+          "value": "30 minutes",
+          "type": "DateTime"
+        }
+      ],
+      "events": [
+        {
+          "label": "JWT token constructed",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "token-signing",
+      "title": "Signing credentials sign the token",
+      "activeNode": "signing",
+      "explanation": "The configured signing credentials use a cryptographic key and algorithm to produce the JWT signature. The private signing key must remain protected.",
+      "code": "var key = new SymmetricSecurityKey(\n    Encoding.UTF8.GetBytes(secret));\n\nvar credentials = new SigningCredentials(\n    key, SecurityAlgorithms.HmacSha256);",
+      "activeLines": [
+        1,
+        2,
+        4,
+        5
+      ],
+      "output": "Signing algorithm: HS256\nSignature generated",
+      "variables": [
+        {
+          "name": "Algorithm",
+          "value": "HS256",
+          "type": "string"
+        },
+        {
+          "name": "Signature",
+          "value": "Generated",
+          "type": "cryptographic"
+        }
+      ],
+      "events": [
+        {
+          "label": "JWT signature generated",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "token-response",
+      "title": "Access token is returned",
+      "activeNode": "token",
+      "explanation": "The signed JWT is serialized and returned to the client. The token is a bearer credential and must be protected.",
+      "code": "var handler = new JwtSecurityTokenHandler();\nvar accessToken = handler.WriteToken(token);\n\nreturn Ok(new\n{\n    accessToken,\n    tokenType = \"Bearer\"\n});",
+      "activeLines": [
+        1,
+        2,
+        4,
+        5,
+        6,
+        7
+      ],
+      "output": "Token generated\nToken type: Bearer",
+      "variables": [
+        {
+          "name": "TokenType",
+          "value": "Bearer",
+          "type": "string"
+        },
+        {
+          "name": "AccessToken",
+          "value": "eyJ...<signature>",
+          "type": "JWT"
+        }
+      ],
+      "events": [
+        {
+          "label": "Access token delivered",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "api-request",
+      "title": "Client sends Bearer token",
+      "activeNode": "api-client",
+      "explanation": "The client includes the access token in the Authorization header when requesting a protected resource.",
+      "code": "GET /api/products HTTP/1.1\nHost: localhost:5001\nAuthorization: Bearer eyJ...<token>",
+      "activeLines": [
+        1,
+        2,
+        3
+      ],
+      "output": "Protected API request sent",
+      "variables": [
+        {
+          "name": "AuthorizationScheme",
+          "value": "Bearer",
+          "type": "string"
+        },
+        {
+          "name": "TokenAttached",
+          "value": "true",
+          "type": "bool"
+        }
+      ],
+      "events": [
+        {
+          "label": "Bearer token attached to request",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "bearer-handler",
+      "title": "JWT Bearer handler extracts token",
+      "activeNode": "handler",
+      "explanation": "The JWT Bearer authentication handler reads the Bearer token from the Authorization header.",
+      "code": "services.AddAuthentication(\n    JwtBearerDefaults.AuthenticationScheme)\n    .AddJwtBearer(options =>\n    {\n        options.TokenValidationParameters = parameters;\n    });",
+      "activeLines": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "output": "Bearer handler invoked\nToken extracted",
+      "variables": [
+        {
+          "name": "Scheme",
+          "value": "Bearer",
+          "type": "string"
+        },
+        {
+          "name": "TokenPresent",
+          "value": "true",
+          "type": "bool"
+        }
+      ],
+      "events": [
+        {
+          "label": "JWT Bearer handler invoked",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "token-validation",
+      "title": "JWT token is validated",
+      "activeNode": "validation-token",
+      "explanation": "The handler validates the signature, issuer, audience and lifetime according to the configured TokenValidationParameters.",
+      "code": "options.TokenValidationParameters = new()\n{\n    ValidateIssuer = true,\n    ValidateAudience = true,\n    ValidateLifetime = true,\n    ValidateIssuerSigningKey = true\n};",
+      "activeLines": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "output": "Signature: Valid\nIssuer: Valid\nAudience: Valid\nLifetime: Valid",
+      "variables": [
+        {
+          "name": "SignatureValid",
+          "value": "true",
+          "type": "bool"
+        },
+        {
+          "name": "IssuerValid",
+          "value": "true",
+          "type": "bool"
+        },
+        {
+          "name": "AudienceValid",
+          "value": "true",
+          "type": "bool"
+        },
+        {
+          "name": "LifetimeValid",
+          "value": "true",
+          "type": "bool"
+        }
+      ],
+      "events": [
+        {
+          "label": "JWT validation succeeded",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "principal-established",
+      "title": "ClaimsPrincipal is established",
+      "activeNode": "principal",
+      "explanation": "After successful validation, the handler creates an authenticated ClaimsPrincipal containing the token claims.",
+      "code": "var user = HttpContext.User;\n\nbool authenticated =\n    user.Identity?.IsAuthenticated == true;",
+      "activeLines": [
+        1,
+        3,
+        4
+      ],
+      "output": "Authenticated identity established",
+      "variables": [
+        {
+          "name": "IsAuthenticated",
+          "value": "true",
+          "type": "bool"
+        },
+        {
+          "name": "UserId",
+          "value": "101",
+          "type": "claim"
+        },
+        {
+          "name": "Role",
+          "value": "Admin",
+          "type": "claim"
+        }
+      ],
+      "events": [
+        {
+          "label": "ClaimsPrincipal created",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "protected-api",
+      "title": "Protected API executes",
+      "activeNode": "api",
+      "explanation": "The authorization system evaluates any endpoint requirements. When access is granted, the protected API action executes.",
+      "code": "[Authorize(Roles = \"Admin\")]\n[HttpGet(\"products\")]\npublic IActionResult GetProducts()\n{\n    return Ok(_products.GetAll());\n}",
+      "activeLines": [
+        1,
+        2,
+        3,
+        5
+      ],
+      "output": "JWT authentication succeeded\nAuthorization succeeded\nAPI action executed",
+      "variables": [
+        {
+          "name": "Authentication",
+          "value": "Succeeded",
+          "type": "result"
+        },
+        {
+          "name": "Authorization",
+          "value": "Succeeded",
+          "type": "result"
+        },
+        {
+          "name": "StatusCode",
+          "value": "200",
+          "type": "int"
+        }
+      ],
+      "events": [
+        {
+          "label": "Protected API returned successfully",
+          "kind": "success"
+        }
+      ]
+    }
+  ]
+}

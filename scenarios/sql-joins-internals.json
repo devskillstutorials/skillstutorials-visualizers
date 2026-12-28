@@ -1,0 +1,344 @@
+{
+  "id": "sql-joins-internals",
+  "category": "SQL Server",
+  "posterTheme": "theme-amber",
+  "badge": "INTERACTIVE",
+  "title": "Joins Internals",
+  "shortTitle": "JOIN Internals",
+  "summary": "Understand how SQL Server combines rows using INNER, LEFT, RIGHT, FULL OUTER, and CROSS JOIN, and how physical join algorithms work.",
+  "nodes": [
+    {
+      "id": "tables",
+      "label": "Input Tables",
+      "description": "Provides the row sets participating in a join."
+    },
+    {
+      "id": "condition",
+      "label": "Join Predicate",
+      "description": "Defines how rows from the inputs match."
+    },
+    {
+      "id": "nested",
+      "label": "Nested Loops",
+      "description": "Tests rows from one input against another input."
+    },
+    {
+      "id": "hash",
+      "label": "Hash Match",
+      "description": "Uses a hash table to match rows."
+    },
+    {
+      "id": "merge",
+      "label": "Merge Join",
+      "description": "Combines sorted inputs using matching keys."
+    },
+    {
+      "id": "join-types",
+      "label": "Logical Join Types",
+      "description": "Determines which matching and unmatched rows are retained."
+    },
+    {
+      "id": "result",
+      "label": "Joined Result",
+      "description": "Produces the combined row set."
+    }
+  ],
+  "steps": [
+    {
+      "id": "input-tables",
+      "title": "Identify the Input Tables",
+      "activeNode": "tables",
+      "explanation": "A join combines data from two or more row sources. In this example, Employees contains DepartmentId and Departments contains the department names.",
+      "code": "SELECT *\n          FROM Employees e\n          INNER JOIN Departments d\n              ON e.DepartmentId = d.DepartmentId;",
+      "activeLines": [
+        1,
+        2,
+        3,
+        4
+      ],
+      "output": "Left input: Employees\nRight input: Departments",
+      "variables": [
+        {
+          "name": "leftRows",
+          "value": "8",
+          "type": "int"
+        },
+        {
+          "name": "rightRows",
+          "value": "3",
+          "type": "int"
+        }
+      ],
+      "events": [
+        {
+          "label": "Join inputs identified",
+          "kind": "success"
+        },
+        {
+          "label": "Join processing prepared",
+          "kind": "info"
+        }
+      ]
+    },
+    {
+      "id": "join-predicate",
+      "title": "Evaluate the Join Predicate",
+      "activeNode": "condition",
+      "explanation": "The ON clause defines the matching condition. SQL Server uses this predicate to identify related rows. A join predicate can use equality or other supported comparison expressions.",
+      "code": "ON e.DepartmentId = d.DepartmentId\n\n          -- Example:\n          -- Employees.DepartmentId = 10\n          -- Departments.DepartmentId = 10",
+      "activeLines": [
+        1,
+        3,
+        4,
+        5
+      ],
+      "output": "Matching key: DepartmentId\nEmployee department 10 matches department 10",
+      "variables": [
+        {
+          "name": "leftKey",
+          "value": "10",
+          "type": "int"
+        },
+        {
+          "name": "rightKey",
+          "value": "10",
+          "type": "int"
+        },
+        {
+          "name": "match",
+          "value": "true",
+          "type": "bool"
+        }
+      ],
+      "events": [
+        {
+          "label": "Join predicate evaluated",
+          "kind": "success"
+        },
+        {
+          "label": "Matching key found",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "nested-loops",
+      "title": "Nested Loops Join",
+      "activeNode": "nested",
+      "explanation": "Nested Loops processes rows from an outer input and searches the inner input for matches. It can be efficient when the outer input is small and the inner input has a useful index.",
+      "code": "-- Conceptual algorithm\n\n          FOR EACH row in OuterInput\n              SEARCH InnerInput\n                  FOR matching rows\n              RETURN matching rows\n          END",
+      "activeLines": [
+        1,
+        3,
+        4,
+        5,
+        6,
+        7
+      ],
+      "output": "Outer rows: 3\nInner lookups performed for each outer row",
+      "variables": [
+        {
+          "name": "algorithm",
+          "value": "Nested Loops",
+          "type": "string"
+        },
+        {
+          "name": "outerInput",
+          "value": "Departments",
+          "type": "string"
+        },
+        {
+          "name": "innerInput",
+          "value": "Employees",
+          "type": "string"
+        }
+      ],
+      "events": [
+        {
+          "label": "Outer row selected",
+          "kind": "success"
+        },
+        {
+          "label": "Inner lookup performed",
+          "kind": "info"
+        }
+      ]
+    },
+    {
+      "id": "hash-match",
+      "title": "Hash Match Join",
+      "activeNode": "hash",
+      "explanation": "A Hash Match join builds a hash table from one input and probes it using rows from the other input. It is often useful for larger unsorted inputs, but its memory grant and spill behavior can affect performance.",
+      "code": "-- Conceptual hash join\n\n          BUILD hash table using one input\n\n          FOR EACH row in ProbeInput\n              LOOKUP matching hash key\n              RETURN matching rows\n          END",
+      "activeLines": [
+        1,
+        3,
+        5,
+        6,
+        7,
+        8
+      ],
+      "output": "Hash table built\nProbe input searched\nMatching rows identified",
+      "variables": [
+        {
+          "name": "algorithm",
+          "value": "Hash Match",
+          "type": "string"
+        },
+        {
+          "name": "buildInput",
+          "value": "Departments",
+          "type": "string"
+        },
+        {
+          "name": "probeInput",
+          "value": "Employees",
+          "type": "string"
+        }
+      ],
+      "events": [
+        {
+          "label": "Hash table built",
+          "kind": "success"
+        },
+        {
+          "label": "Probe phase executed",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "merge-join",
+      "title": "Merge Join",
+      "activeNode": "merge",
+      "explanation": "A Merge Join reads two inputs ordered by their join keys and advances through them to find matches. It can be efficient when both inputs are already sorted or can be supplied in the required order.",
+      "code": "-- Conceptual merge join\n\n          READ next key from Input A\n          READ next key from Input B\n\n          IF keys match\n              RETURN matching rows\n          ELSE\n              ADVANCE the lower key\n          END",
+      "activeLines": [
+        1,
+        3,
+        4,
+        6,
+        7,
+        8,
+        9
+      ],
+      "output": "Sorted inputs compared\nMatching keys combined",
+      "variables": [
+        {
+          "name": "algorithm",
+          "value": "Merge Join",
+          "type": "string"
+        },
+        {
+          "name": "inputA",
+          "value": "Sorted",
+          "type": "string"
+        },
+        {
+          "name": "inputB",
+          "value": "Sorted",
+          "type": "string"
+        }
+      ],
+      "events": [
+        {
+          "label": "Ordered inputs consumed",
+          "kind": "success"
+        },
+        {
+          "label": "Matching keys combined",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "logical-join-types",
+      "title": "Understand Logical JOIN Types",
+      "activeNode": "join-types",
+      "explanation": "Logical join types define which rows are retained. INNER returns matches, LEFT OUTER retains every left row, RIGHT OUTER retains every right row, FULL OUTER retains unmatched rows from both sides, and CROSS JOIN forms a Cartesian product.",
+      "code": "-- INNER JOIN\n          SELECT *\n          FROM Employees e\n          INNER JOIN Departments d\n              ON e.DepartmentId = d.DepartmentId;\n\n          -- LEFT JOIN\n          SELECT *\n          FROM Employees e\n          LEFT JOIN Departments d\n              ON e.DepartmentId = d.DepartmentId;",
+      "activeLines": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        7,
+        8,
+        9,
+        10
+      ],
+      "output": "INNER: Matching rows only\nLEFT: All left rows plus matches\nRIGHT: All right rows plus matches\nFULL: All rows from both sides",
+      "variables": [
+        {
+          "name": "innerJoin",
+          "value": "Matching rows",
+          "type": "JOIN"
+        },
+        {
+          "name": "leftJoin",
+          "value": "All left rows",
+          "type": "JOIN"
+        },
+        {
+          "name": "fullJoin",
+          "value": "All rows from both inputs",
+          "type": "JOIN"
+        }
+      ],
+      "events": [
+        {
+          "label": "Logical join semantics reviewed",
+          "kind": "success"
+        },
+        {
+          "label": "Unmatched row behavior identified",
+          "kind": "info"
+        }
+      ]
+    },
+    {
+      "id": "joined-result",
+      "title": "Produce the Joined Result",
+      "activeNode": "result",
+      "explanation": "The physical join algorithm implements the logical join requested by the query. SQL Server chooses the physical strategy based on estimated costs and available access paths; developers generally specify the logical join rather than forcing an algorithm.",
+      "code": "SELECT\n              e.Name,\n              d.DepartmentName\n          FROM Employees e\n          INNER JOIN Departments d\n              ON e.DepartmentId = d.DepartmentId;",
+      "activeLines": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "output": "Name       | Department\n----------------------\nAlice      | IT\nBob        | HR\nCharlie    | Finance",
+      "variables": [
+        {
+          "name": "joinType",
+          "value": "INNER JOIN",
+          "type": "string"
+        },
+        {
+          "name": "physicalAlgorithm",
+          "value": "Optimizer selected",
+          "type": "string"
+        },
+        {
+          "name": "resultStatus",
+          "value": "Completed",
+          "type": "string"
+        }
+      ],
+      "events": [
+        {
+          "label": "Joined rows generated",
+          "kind": "success"
+        },
+        {
+          "label": "JOIN processing completed",
+          "kind": "success"
+        }
+      ]
+    }
+  ]
+}

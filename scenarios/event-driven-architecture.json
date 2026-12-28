@@ -1,0 +1,231 @@
+{
+  "id": "event-driven-architecture",
+  "category": "Architecture and Design Patterns",
+  "posterTheme": "theme-amber",
+  "badge": "INTERACTIVE",
+  "title": "Event-Driven Architecture",
+  "shortTitle": "Event-Driven Architecture",
+  "summary": "Trace an event from publisher through a broker to independent subscribers, including asynchronous delivery and eventual processing.",
+  "nodes": [
+    {
+      "id": "producer",
+      "label": "Event Producer",
+      "description": "Publishes business event"
+    },
+    {
+      "id": "event",
+      "label": "Event Message",
+      "description": "Describes something that happened"
+    },
+    {
+      "id": "broker",
+      "label": "Message Broker",
+      "description": "Routes event"
+    },
+    {
+      "id": "subscriber-a",
+      "label": "Order Analytics",
+      "description": "Consumes event"
+    },
+    {
+      "id": "subscriber-b",
+      "label": "Notification Service",
+      "description": "Consumes event"
+    },
+    {
+      "id": "ack",
+      "label": "Acknowledgement",
+      "description": "Confirms processing"
+    }
+  ],
+  "steps": [
+    {
+      "id": "business-action",
+      "title": "A business action occurs",
+      "activeNode": "producer",
+      "explanation": "A service completes a business operation and publishes an event describing a fact that has already happened.",
+      "code": "var order = await _orders.Create(command);\nawait _publisher.Publish(\n    new OrderPlaced(order.Id, order.Total));",
+      "activeLines": [
+        1,
+        2,
+        3
+      ],
+      "output": "OrderPlaced event publication requested",
+      "variables": [
+        {
+          "name": "OrderId",
+          "value": "501",
+          "type": "int"
+        },
+        {
+          "name": "Event",
+          "value": "OrderPlaced",
+          "type": "event"
+        }
+      ],
+      "events": [
+        {
+          "label": "A business action occurs",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "create-event",
+      "title": "Event message captures the business fact",
+      "activeNode": "event",
+      "explanation": "An event is an immutable message describing something that happened. It should carry the identifiers and data consumers need, with a versioned contract where appropriate.",
+      "code": "public sealed record OrderPlaced(\n    int OrderId,\n    decimal Total,\n    DateTime OccurredUtc);",
+      "activeLines": [
+        1,
+        2,
+        3,
+        4
+      ],
+      "output": "OrderPlaced message created",
+      "variables": [
+        {
+          "name": "OrderId",
+          "value": "501",
+          "type": "int"
+        },
+        {
+          "name": "Total",
+          "value": "250.00",
+          "type": "decimal"
+        }
+      ],
+      "events": [
+        {
+          "label": "Event message captures the business fact",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "publish-broker",
+      "title": "Producer publishes event to broker",
+      "activeNode": "broker",
+      "explanation": "The producer sends the event to a broker or event transport. Reliable systems commonly use an outbox pattern to coordinate database changes and message publication.",
+      "code": "await messageBus.PublishAsync(\n    new OrderPlaced(order.Id, order.Total,\n        DateTime.UtcNow), ct);",
+      "activeLines": [
+        1,
+        2,
+        3
+      ],
+      "output": "Event accepted by transport",
+      "variables": [
+        {
+          "name": "Transport",
+          "value": "Message broker",
+          "type": "infrastructure"
+        },
+        {
+          "name": "Delivery",
+          "value": "Asynchronous",
+          "type": "mode"
+        }
+      ],
+      "events": [
+        {
+          "label": "Producer publishes event to broker",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "subscriber-analytics",
+      "title": "Analytics subscriber receives event",
+      "activeNode": "subscriber-a",
+      "explanation": "A subscriber independently consumes the event and updates its own read model or analytics store. Consumers should be designed for duplicate delivery where applicable.",
+      "code": "public async Task Handle(OrderPlaced message)\n{\n    await _analytics.RecordOrder(\n        message.OrderId, message.Total);\n}",
+      "activeLines": [
+        1,
+        2,
+        3,
+        4
+      ],
+      "output": "Analytics record updated",
+      "variables": [
+        {
+          "name": "Consumer",
+          "value": "OrderAnalytics",
+          "type": "subscriber"
+        },
+        {
+          "name": "OrderId",
+          "value": "501",
+          "type": "int"
+        }
+      ],
+      "events": [
+        {
+          "label": "Analytics subscriber receives event",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "subscriber-notification",
+      "title": "Notification subscriber processes event",
+      "activeNode": "subscriber-b",
+      "explanation": "Another subscriber can react to the same event without the producer knowing about it. This reduces direct coupling between independently deployable components.",
+      "code": "public async Task Handle(OrderPlaced message)\n{\n    await _email.SendOrderConfirmation(\n        message.OrderId);\n}",
+      "activeLines": [
+        1,
+        2,
+        3,
+        4
+      ],
+      "output": "Confirmation notification queued",
+      "variables": [
+        {
+          "name": "Consumer",
+          "value": "NotificationService",
+          "type": "subscriber"
+        },
+        {
+          "name": "Notification",
+          "value": "Order confirmation",
+          "type": "type"
+        }
+      ],
+      "events": [
+        {
+          "label": "Notification subscriber processes event",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "acknowledge",
+      "title": "Consumer acknowledges successful processing",
+      "activeNode": "ack",
+      "explanation": "After processing, the consumer acknowledges the message according to the broker's delivery model. Retries, dead-letter queues, idempotency and observability are important operational concerns.",
+      "code": "await _handler.Handle(message);\nawait _messageContext.AcknowledgeAsync();",
+      "activeLines": [
+        1,
+        2
+      ],
+      "output": "Message processing acknowledged",
+      "variables": [
+        {
+          "name": "Processing",
+          "value": "Succeeded",
+          "type": "state"
+        },
+        {
+          "name": "Acknowledged",
+          "value": "true",
+          "type": "bool"
+        }
+      ],
+      "events": [
+        {
+          "label": "Consumer acknowledges successful processing",
+          "kind": "success"
+        }
+      ]
+    }
+  ]
+}

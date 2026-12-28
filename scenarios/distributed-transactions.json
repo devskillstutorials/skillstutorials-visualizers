@@ -1,0 +1,225 @@
+{
+  "id": "distributed-transactions",
+  "category": "Distributed Systems and Resilience",
+  "posterTheme": "theme-indigo",
+  "badge": "INTERACTIVE",
+  "title": "Distributed Transactions",
+  "shortTitle": "Distributed Transactions",
+  "summary": "Explain why independent service databases cannot be safely coordinated by a simple local transaction, then trace a Saga with forward actions and compensations.",
+  "nodes": [
+    {
+      "id": "order",
+      "label": "Order Service",
+      "description": "Starts business workflow"
+    },
+    {
+      "id": "inventory",
+      "label": "Inventory Service",
+      "description": "Reserves stock"
+    },
+    {
+      "id": "payment",
+      "label": "Payment Service",
+      "description": "Charges payment"
+    },
+    {
+      "id": "failure",
+      "label": "Failure",
+      "description": "A later step fails"
+    },
+    {
+      "id": "compensation",
+      "label": "Compensation",
+      "description": "Reverses prior business action"
+    },
+    {
+      "id": "final",
+      "label": "Workflow State",
+      "description": "Completes or compensates"
+    }
+  ],
+  "steps": [
+    {
+      "id": "begin",
+      "title": "Order workflow begins",
+      "activeNode": "order",
+      "explanation": "A business workflow spans multiple services, each owning its own database. A local database transaction cannot automatically make all independent service databases one atomic transaction.",
+      "code": "var order = Order.Create(customerId);\nawait _orders.Save(order);\n\n// Workflow continues across services.",
+      "activeLines": [
+        1,
+        2,
+        4
+      ],
+      "output": "Order workflow started",
+      "variables": [
+        {
+          "name": "OrderId",
+          "value": "501",
+          "type": "int"
+        },
+        {
+          "name": "ServicesInvolved",
+          "value": "3",
+          "type": "count"
+        }
+      ],
+      "events": [
+        {
+          "label": "Order workflow begins",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "reserve",
+      "title": "Inventory service reserves stock",
+      "activeNode": "inventory",
+      "explanation": "The workflow asks Inventory Service to reserve stock. That service commits its own local transaction and returns an outcome.",
+      "code": "var reservation = await _inventory.Reserve(\n    orderId, productId, quantity);",
+      "activeLines": [
+        1,
+        2
+      ],
+      "output": "Inventory reserved",
+      "variables": [
+        {
+          "name": "Reservation",
+          "value": "R-900",
+          "type": "id"
+        },
+        {
+          "name": "Status",
+          "value": "Reserved",
+          "type": "state"
+        }
+      ],
+      "events": [
+        {
+          "label": "Inventory service reserves stock",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "charge",
+      "title": "Payment service attempts payment",
+      "activeNode": "payment",
+      "explanation": "The workflow asks Payment Service to authorize or capture payment. This operation is a separate local transaction in the payment service.",
+      "code": "var payment = await _payments.Authorize(\n    orderId, amount);",
+      "activeLines": [
+        1,
+        2
+      ],
+      "output": "Payment authorization attempted",
+      "variables": [
+        {
+          "name": "PaymentId",
+          "value": "P-700",
+          "type": "id"
+        },
+        {
+          "name": "Status",
+          "value": "Declined",
+          "type": "state"
+        }
+      ],
+      "events": [
+        {
+          "label": "Payment service attempts payment",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "detect-failure",
+      "title": "Workflow detects a failed step",
+      "activeNode": "failure",
+      "explanation": "A later step fails after an earlier service has committed. The system cannot simply roll back the inventory database using the order service's local transaction.",
+      "code": "if (!payment.Succeeded)\n{\n    // Start compensating workflow.\n}",
+      "activeLines": [
+        1,
+        2,
+        3
+      ],
+      "output": "Payment declined; compensation required",
+      "variables": [
+        {
+          "name": "PaymentSucceeded",
+          "value": "false",
+          "type": "bool"
+        },
+        {
+          "name": "ReservationState",
+          "value": "Reserved",
+          "type": "state"
+        }
+      ],
+      "events": [
+        {
+          "label": "Workflow detects a failed step",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "compensate",
+      "title": "Saga executes compensating action",
+      "activeNode": "compensation",
+      "explanation": "A Saga coordinates compensating business actions, such as releasing reserved inventory. Compensation is a new operation, not a literal rollback of another service's committed database transaction.",
+      "code": "await _inventory.ReleaseReservation(\n    reservation.Id);",
+      "activeLines": [
+        1,
+        2
+      ],
+      "output": "Inventory reservation released",
+      "variables": [
+        {
+          "name": "Compensation",
+          "value": "ReleaseReservation",
+          "type": "action"
+        },
+        {
+          "name": "ReservationState",
+          "value": "Released",
+          "type": "state"
+        }
+      ],
+      "events": [
+        {
+          "label": "Saga executes compensating action",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "complete",
+      "title": "Workflow records final business outcome",
+      "activeNode": "final",
+      "explanation": "The Saga records a terminal outcome such as failed or compensated. Durable workflow state, retries, idempotency and operational monitoring are essential.",
+      "code": "await _orders.MarkPaymentFailed(orderId);\nawait _workflow.MarkCompensated(orderId);",
+      "activeLines": [
+        1,
+        2
+      ],
+      "output": "Order marked failed and workflow compensated",
+      "variables": [
+        {
+          "name": "OrderStatus",
+          "value": "PaymentFailed",
+          "type": "state"
+        },
+        {
+          "name": "SagaStatus",
+          "value": "Compensated",
+          "type": "state"
+        }
+      ],
+      "events": [
+        {
+          "label": "Workflow records final business outcome",
+          "kind": "success"
+        }
+      ]
+    }
+  ]
+}

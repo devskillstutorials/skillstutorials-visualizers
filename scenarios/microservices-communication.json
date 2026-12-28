@@ -1,0 +1,265 @@
+{
+  "id": "microservices-communication",
+  "category": "Distributed Systems and Resilience",
+  "posterTheme": "theme-blue",
+  "badge": "INTERACTIVE",
+  "title": "Microservices Communication",
+  "shortTitle": "Microservices Communication",
+  "summary": "Trace a request between independently deployable services and compare service contracts, discovery, network calls and response handling.",
+  "nodes": [
+    {
+      "id": "client",
+      "label": "Client",
+      "description": "Starts business request"
+    },
+    {
+      "id": "order",
+      "label": "Order Service",
+      "description": "Owns order workflow"
+    },
+    {
+      "id": "discovery",
+      "label": "Service Discovery",
+      "description": "Resolves destination"
+    },
+    {
+      "id": "inventory",
+      "label": "Inventory Service",
+      "description": "Checks stock"
+    },
+    {
+      "id": "payment",
+      "label": "Payment Service",
+      "description": "Authorizes payment"
+    },
+    {
+      "id": "event",
+      "label": "Integration Event",
+      "description": "Communicates outcome"
+    },
+    {
+      "id": "response",
+      "label": "Order Result",
+      "description": "Returns status"
+    }
+  ],
+  "steps": [
+    {
+      "id": "start",
+      "title": "Client requests an order",
+      "activeNode": "client",
+      "explanation": "The client sends a request to the Order Service, which owns the order use case and coordinates interactions with other services.",
+      "code": "POST /api/orders\n{ \"productId\": 42, \"quantity\": 2 }",
+      "activeLines": [
+        1,
+        2
+      ],
+      "output": "Create order request received",
+      "variables": [
+        {
+          "name": "ProductId",
+          "value": "42",
+          "type": "int"
+        },
+        {
+          "name": "Quantity",
+          "value": "2",
+          "type": "int"
+        }
+      ],
+      "events": [
+        {
+          "label": "Client requests an order",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "orchestrate",
+      "title": "Order Service begins orchestration",
+      "activeNode": "order",
+      "explanation": "The Order Service validates the request and determines which remote capabilities are needed. Each microservice owns its own data and business boundary.",
+      "code": "public async Task<OrderResult> PlaceOrder(CreateOrder request)\n{\n    // Coordinate inventory and payment operations.\n}",
+      "activeLines": [
+        1,
+        2,
+        3
+      ],
+      "output": "Order workflow started",
+      "variables": [
+        {
+          "name": "Service",
+          "value": "OrderService",
+          "type": "service"
+        },
+        {
+          "name": "Workflow",
+          "value": "PlaceOrder",
+          "type": "use case"
+        }
+      ],
+      "events": [
+        {
+          "label": "Order Service begins orchestration",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "resolve",
+      "title": "Service destination is resolved",
+      "activeNode": "discovery",
+      "explanation": "The caller resolves the target service using configured endpoints, DNS, a service registry or platform service discovery. Avoid hard-coding ephemeral instance addresses.",
+      "code": "var inventoryClient =\n    httpClientFactory.CreateClient(\"inventory\");\n\nvar response = await inventoryClient.GetAsync(\n    \"/api/stock/42\");",
+      "activeLines": [
+        1,
+        2,
+        4,
+        5
+      ],
+      "output": "Inventory destination resolved",
+      "variables": [
+        {
+          "name": "Destination",
+          "value": "inventory service",
+          "type": "service"
+        },
+        {
+          "name": "Protocol",
+          "value": "HTTP",
+          "type": "transport"
+        }
+      ],
+      "events": [
+        {
+          "label": "Service destination is resolved",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "inventory",
+      "title": "Inventory Service handles stock request",
+      "activeNode": "inventory",
+      "explanation": "Inventory Service checks its own inventory data and returns availability. The Order Service interacts through the service contract rather than direct database access.",
+      "code": "var stock = await _inventoryClient\n    .GetFromJsonAsync<StockDto>(\"/api/stock/42\");\n\nif (stock is null || stock.Available < 2)\n    throw new OutOfStockException();",
+      "activeLines": [
+        1,
+        2,
+        4,
+        5
+      ],
+      "output": "Stock availability confirmed",
+      "variables": [
+        {
+          "name": "Available",
+          "value": "12",
+          "type": "int"
+        },
+        {
+          "name": "Requested",
+          "value": "2",
+          "type": "int"
+        }
+      ],
+      "events": [
+        {
+          "label": "Inventory Service handles stock request",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "payment",
+      "title": "Payment Service authorizes payment",
+      "activeNode": "payment",
+      "explanation": "The Order Service or a workflow coordinator requests payment authorization through the Payment Service contract. Remote calls can fail and require explicit timeout and compensation decisions.",
+      "code": "var payment = await _paymentClient\n    .PostAsJsonAsync(\"/api/payments/authorize\",\n        new { OrderId = orderId, Amount = 250m });",
+      "activeLines": [
+        1,
+        2,
+        3
+      ],
+      "output": "Payment authorization requested",
+      "variables": [
+        {
+          "name": "PaymentService",
+          "value": "Payment",
+          "type": "service"
+        },
+        {
+          "name": "Amount",
+          "value": "250.00",
+          "type": "decimal"
+        }
+      ],
+      "events": [
+        {
+          "label": "Payment Service authorizes payment",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "publish",
+      "title": "Services publish integration outcome",
+      "activeNode": "event",
+      "explanation": "Services can publish integration events to notify other services of completed business facts. Consumers should be idempotent and tolerate eventual delivery.",
+      "code": "await _publisher.PublishAsync(\n    new OrderPlaced(orderId), cancellationToken);",
+      "activeLines": [
+        1,
+        2
+      ],
+      "output": "OrderPlaced event published",
+      "variables": [
+        {
+          "name": "Event",
+          "value": "OrderPlaced",
+          "type": "message"
+        },
+        {
+          "name": "OrderId",
+          "value": "501",
+          "type": "int"
+        }
+      ],
+      "events": [
+        {
+          "label": "Services publish integration outcome",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "finish",
+      "title": "Order workflow returns outcome",
+      "activeNode": "response",
+      "explanation": "The Order Service returns the current workflow outcome to the client. In distributed systems, the result may represent an accepted or pending workflow rather than an instantaneous global transaction.",
+      "code": "return Results.Accepted(\n    $\"/api/orders/{orderId}\",\n    new { orderId, status = \"Processing\" });",
+      "activeLines": [
+        1,
+        2,
+        3
+      ],
+      "output": "202 Accepted — order processing",
+      "variables": [
+        {
+          "name": "StatusCode",
+          "value": "202",
+          "type": "HTTP"
+        },
+        {
+          "name": "Status",
+          "value": "Processing",
+          "type": "workflow"
+        }
+      ],
+      "events": [
+        {
+          "label": "Order workflow returns outcome",
+          "kind": "success"
+        }
+      ]
+    }
+  ]
+}

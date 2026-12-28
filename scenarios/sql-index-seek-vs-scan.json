@@ -1,0 +1,328 @@
+{
+  "id": "sql-index-seek-vs-scan",
+  "category": "SQL Server",
+  "posterTheme": "theme-emerald",
+  "badge": "INTERACTIVE",
+  "title": "Index Seek vs Index Scan",
+  "shortTitle": "Seek vs Scan",
+  "summary": "Compare how SQL Server navigates directly to matching index keys with a seek and reads a range or broader portion of an index with a scan.",
+  "nodes": [
+    {
+      "id": "query",
+      "label": "SQL Query",
+      "description": "Defines the filtering and projection requirements."
+    },
+    {
+      "id": "optimizer",
+      "label": "Optimizer",
+      "description": "Chooses an access method based on estimated cost."
+    },
+    {
+      "id": "seek",
+      "label": "Index Seek",
+      "description": "Navigates to a qualifying key range."
+    },
+    {
+      "id": "scan",
+      "label": "Index Scan",
+      "description": "Reads index pages across a selected range or structure."
+    },
+    {
+      "id": "predicate",
+      "label": "Predicate Evaluation",
+      "description": "Checks rows against required conditions."
+    },
+    {
+      "id": "lookup",
+      "label": "Key Lookup",
+      "description": "Retrieves columns not present in the index."
+    },
+    {
+      "id": "result",
+      "label": "Query Results",
+      "description": "Returns qualifying rows."
+    }
+  ],
+  "steps": [
+    {
+      "id": "submit-query",
+      "title": "Submit a Filtered Query",
+      "activeNode": "query",
+      "explanation": "The query requests products with a specific ProductId. SQL Server considers the available indexes and chooses an access strategy based on estimated costs and cardinality.",
+      "code": "SELECT ProductId, ProductName\n          FROM Products\n          WHERE ProductId = 101;",
+      "activeLines": [
+        1,
+        2,
+        3
+      ],
+      "output": "Predicate: ProductId = 101\nRows requested: 1",
+      "variables": [
+        {
+          "name": "predicate",
+          "value": "ProductId = 101",
+          "type": "Expression"
+        },
+        {
+          "name": "expectedRows",
+          "value": "1",
+          "type": "int"
+        }
+      ],
+      "events": [
+        {
+          "label": "Query received",
+          "kind": "success"
+        },
+        {
+          "label": "Access strategy evaluation started",
+          "kind": "info"
+        }
+      ]
+    },
+    {
+      "id": "choose-access",
+      "title": "Optimizer Chooses an Access Method",
+      "activeNode": "optimizer",
+      "explanation": "The optimizer considers the predicate, index structure, statistics, selected columns, and estimated number of rows. A seek is not automatically better than a scan; a scan may be cheaper when many rows are needed.",
+      "code": "-- Query A: selective predicate\n          WHERE ProductId = 101;\n\n          -- Query B: broad predicate\n          WHERE Price > 0;",
+      "activeLines": [
+        1,
+        2,
+        4,
+        5
+      ],
+      "output": "Query A: Seek may be preferred\nQuery B: Scan may be preferred",
+      "variables": [
+        {
+          "name": "queryA",
+          "value": "Selective",
+          "type": "string"
+        },
+        {
+          "name": "queryB",
+          "value": "Broad",
+          "type": "string"
+        },
+        {
+          "name": "decision",
+          "value": "Cost-based",
+          "type": "string"
+        }
+      ],
+      "events": [
+        {
+          "label": "Statistics consulted",
+          "kind": "success"
+        },
+        {
+          "label": "Access strategy estimated",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "index-seek",
+      "title": "Index Seek Navigates to a Key",
+      "activeNode": "seek",
+      "explanation": "An Index Seek navigates through the B-tree to locate a qualifying key or range. It can avoid reading unrelated index ranges, although the total work still depends on the number of matching rows and required lookups.",
+      "code": "SELECT ProductId, ProductName\n          FROM Products\n          WHERE ProductId = 101;\n\n          // Access: Index Seek\n          // Seek predicate: ProductId = 101",
+      "activeLines": [
+        1,
+        2,
+        3,
+        5,
+        6
+      ],
+      "output": "B-tree traversal completed\nMatching key: 101",
+      "variables": [
+        {
+          "name": "operator",
+          "value": "Index Seek",
+          "type": "Physical Operator"
+        },
+        {
+          "name": "seekKey",
+          "value": "101",
+          "type": "int"
+        },
+        {
+          "name": "matchingRows",
+          "value": "1",
+          "type": "int"
+        }
+      ],
+      "events": [
+        {
+          "label": "Index root navigated",
+          "kind": "success"
+        },
+        {
+          "label": "Matching key located",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "index-scan",
+      "title": "Index Scan Reads an Index Structure",
+      "activeNode": "scan",
+      "explanation": "An Index Scan reads index pages across the relevant index structure or range. It may be appropriate for queries that need a large proportion of rows or can benefit from an ordered index scan.",
+      "code": "SELECT ProductId, ProductName\n          FROM Products\n          WHERE Price > 0;\n\n          // Example access: Index Scan\n          // Predicate evaluated against scanned rows",
+      "activeLines": [
+        1,
+        2,
+        3,
+        5,
+        6
+      ],
+      "output": "Index pages scanned\nRows examined: 5000\nMatching rows: 4800",
+      "variables": [
+        {
+          "name": "operator",
+          "value": "Index Scan",
+          "type": "Physical Operator"
+        },
+        {
+          "name": "rowsExamined",
+          "value": "5000",
+          "type": "int"
+        },
+        {
+          "name": "rowsMatched",
+          "value": "4800",
+          "type": "int"
+        }
+      ],
+      "events": [
+        {
+          "label": "Index pages read",
+          "kind": "success"
+        },
+        {
+          "label": "Broad result range evaluated",
+          "kind": "info"
+        }
+      ]
+    },
+    {
+      "id": "evaluate-predicate",
+      "title": "Evaluate the Remaining Predicate",
+      "activeNode": "predicate",
+      "explanation": "SQL Server may apply residual predicates to rows after an access operator locates candidate records. A seek can still have a residual predicate, and a scan can also apply filters.",
+      "code": "SELECT ProductId, ProductName\n          FROM Products\n          WHERE ProductId >= 100\n            AND Price > 10000;",
+      "activeLines": [
+        1,
+        2,
+        3,
+        4
+      ],
+      "output": "Seek range: ProductId >= 100\nResidual filter: Price > 10000",
+      "variables": [
+        {
+          "name": "seekPredicate",
+          "value": "ProductId >= 100",
+          "type": "Expression"
+        },
+        {
+          "name": "residualPredicate",
+          "value": "Price > 10000",
+          "type": "Expression"
+        }
+      ],
+      "events": [
+        {
+          "label": "Candidate rows retrieved",
+          "kind": "success"
+        },
+        {
+          "label": "Residual predicate evaluated",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "key-lookup",
+      "title": "Check Whether a Key Lookup Is Required",
+      "activeNode": "lookup",
+      "explanation": "When an index does not contain all required columns, SQL Server may retrieve additional data from the clustered index using a Key Lookup. If many rows qualify, repeated lookups can become expensive.",
+      "code": "CREATE NONCLUSTERED INDEX IX_Products_Price\n          ON Products(Price);\n\n          // A query also requests ProductName.\n          // Key Lookup may be needed if ProductName\n          // is not included in the index.",
+      "activeLines": [
+        1,
+        2,
+        5,
+        6
+      ],
+      "output": "Index contains Price\nProductName not covered\nKey Lookup may be required",
+      "variables": [
+        {
+          "name": "indexKey",
+          "value": "Price",
+          "type": "Column"
+        },
+        {
+          "name": "missingColumn",
+          "value": "ProductName",
+          "type": "Column"
+        },
+        {
+          "name": "lookup",
+          "value": "Possible",
+          "type": "string"
+        }
+      ],
+      "events": [
+        {
+          "label": "Index coverage checked",
+          "kind": "success"
+        },
+        {
+          "label": "Lookup requirement identified",
+          "kind": "info"
+        }
+      ]
+    },
+    {
+      "id": "compare-results",
+      "title": "Compare Seek and Scan Results",
+      "activeNode": "result",
+      "explanation": "Both access methods can return correct results. Performance depends on selectivity, index design, row width, statistics, memory, and workload. Use the actual execution plan and runtime metrics instead of assuming that every scan is bad.",
+      "code": "-- Selective query\n          SELECT *\n          FROM Products\n          WHERE ProductId = 101;\n\n          -- Broad query\n          SELECT *\n          FROM Products\n          WHERE Price > 0;",
+      "activeLines": [
+        1,
+        2,
+        3,
+        6,
+        7,
+        8
+      ],
+      "output": "Seek: Direct key/range navigation\nScan: Reads broader index range\nBest choice: Depends on workload",
+      "variables": [
+        {
+          "name": "seek",
+          "value": "Selective access",
+          "type": "string"
+        },
+        {
+          "name": "scan",
+          "value": "Broad access",
+          "type": "string"
+        },
+        {
+          "name": "recommendation",
+          "value": "Measure actual plan",
+          "type": "string"
+        }
+      ],
+      "events": [
+        {
+          "label": "Access methods compared",
+          "kind": "success"
+        },
+        {
+          "label": "Performance interpretation completed",
+          "kind": "success"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,285 @@
+{
+  "id": "circuit-breaker-pattern",
+  "category": "Distributed Systems and Resilience",
+  "posterTheme": "theme-orange",
+  "badge": "INTERACTIVE",
+  "title": "Circuit Breaker Pattern",
+  "shortTitle": "Circuit Breaker",
+  "summary": "Visualize the Closed, Open and Half-Open states of a circuit breaker and how it prevents repeated calls to an unhealthy dependency.",
+  "nodes": [
+    {
+      "id": "caller",
+      "label": "Calling Service",
+      "description": "Requests dependency"
+    },
+    {
+      "id": "breaker",
+      "label": "Circuit Breaker",
+      "description": "Tracks failures"
+    },
+    {
+      "id": "closed",
+      "label": "Closed State",
+      "description": "Allows calls"
+    },
+    {
+      "id": "open",
+      "label": "Open State",
+      "description": "Rejects calls quickly"
+    },
+    {
+      "id": "wait",
+      "label": "Break Duration",
+      "description": "Waits before probe"
+    },
+    {
+      "id": "halfopen",
+      "label": "Half-Open State",
+      "description": "Allows limited probe"
+    },
+    {
+      "id": "dependency",
+      "label": "Remote Dependency",
+      "description": "May recover"
+    }
+  ],
+  "steps": [
+    {
+      "id": "normal",
+      "title": "Circuit starts closed and allows calls",
+      "activeNode": "closed",
+      "explanation": "In the Closed state, requests pass through to the dependency. The breaker tracks outcomes and evaluates its configured failure threshold.",
+      "code": "var result = await _resiliencePipeline.ExecuteAsync(\n    ct => client.GetAsync(\"/health\", ct),\n    cancellationToken);",
+      "activeLines": [
+        1,
+        2,
+        3
+      ],
+      "output": "Request allowed through",
+      "variables": [
+        {
+          "name": "State",
+          "value": "Closed",
+          "type": "breaker state"
+        },
+        {
+          "name": "CallsAllowed",
+          "value": "true",
+          "type": "bool"
+        }
+      ],
+      "events": [
+        {
+          "label": "Circuit starts closed and allows calls",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "failure",
+      "title": "Dependency calls begin failing",
+      "activeNode": "dependency",
+      "explanation": "The remote dependency returns failures or times out. The breaker records outcomes according to its configured failure and sampling strategy.",
+      "code": "// Remote dependency returns repeated 5xx\n// or calls exceed their timeout.",
+      "activeLines": [
+        1,
+        2
+      ],
+      "output": "Failures observed",
+      "variables": [
+        {
+          "name": "FailureCount",
+          "value": "5",
+          "type": "illustrative count"
+        },
+        {
+          "name": "Dependency",
+          "value": "Unhealthy",
+          "type": "state"
+        }
+      ],
+      "events": [
+        {
+          "label": "Dependency calls begin failing",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "record-failures",
+      "title": "The breaker records the failures",
+      "activeNode": "breaker",
+      "explanation": "The breaker measures the failure ratio over a sampling window and needs a minimum number of calls before it can open.",
+      "code": "FailureRatio = 0.5,\nMinimumThroughput = 10,\nSamplingDuration = TimeSpan.FromSeconds(30)",
+      "output": "Failure ratio evaluated",
+      "variables": [
+        {
+          "name": "FailureRatio",
+          "value": "0.5",
+          "type": "policy"
+        }
+      ],
+      "events": [
+        {
+          "label": "Failures recorded",
+          "kind": "success"
+        }
+      ],
+      "activeLines": [
+        1,
+        2,
+        3
+      ]
+    },
+    {
+      "id": "open",
+      "title": "Threshold opens the circuit",
+      "activeNode": "open",
+      "explanation": "When the configured threshold is reached, the breaker opens. Calls are rejected locally for the break duration instead of repeatedly burdening the failing dependency.",
+      "code": "// Circuit transitions to Open after\n// configured failure threshold is exceeded.",
+      "activeLines": [
+        1,
+        2
+      ],
+      "output": "Circuit opened; calls short-circuited",
+      "variables": [
+        {
+          "name": "State",
+          "value": "Open",
+          "type": "breaker state"
+        },
+        {
+          "name": "RemoteCalls",
+          "value": "Blocked",
+          "type": "behavior"
+        }
+      ],
+      "events": [
+        {
+          "label": "Threshold opens the circuit",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "reject",
+      "title": "Calls fail fast while circuit is open",
+      "activeNode": "caller",
+      "explanation": "While Open, the caller receives a fast failure or fallback result. This protects resources and prevents repeated requests to an unhealthy dependency.",
+      "code": "try\n{\n    return await pipeline.ExecuteAsync(\n        ct => client.GetAsync(\"/orders\", ct), ct);\n}\ncatch (BrokenCircuitException)\n{\n    return cachedFallback;\n}",
+      "activeLines": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "output": "Fallback returned without remote call",
+      "variables": [
+        {
+          "name": "State",
+          "value": "Open",
+          "type": "breaker state"
+        },
+        {
+          "name": "Fallback",
+          "value": "Used",
+          "type": "state"
+        }
+      ],
+      "events": [
+        {
+          "label": "Calls fail fast while circuit is open",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "break-wait",
+      "title": "Wait out the break duration",
+      "activeNode": "wait",
+      "explanation": "The circuit stays open for the configured break duration before it allows a trial call.",
+      "code": "BreakDuration = TimeSpan.FromSeconds(30)",
+      "output": "Break duration running",
+      "variables": [
+        {
+          "name": "BreakDuration",
+          "value": "30s",
+          "type": "duration"
+        }
+      ],
+      "events": [
+        {
+          "label": "Waiting before probe",
+          "kind": "success"
+        }
+      ],
+      "activeLines": [
+        1
+      ]
+    },
+    {
+      "id": "probe",
+      "title": "Break duration leads to half-open probe",
+      "activeNode": "halfopen",
+      "explanation": "After the break duration, the breaker permits a limited number of trial calls. Half-Open is a recovery test, not a guarantee that the dependency is healthy.",
+      "code": "// After break duration, permit a probe call.\n// Observe the dependency outcome.",
+      "activeLines": [
+        1,
+        2
+      ],
+      "output": "Circuit entered Half-Open",
+      "variables": [
+        {
+          "name": "State",
+          "value": "Half-Open",
+          "type": "breaker state"
+        },
+        {
+          "name": "ProbeCalls",
+          "value": "Limited",
+          "type": "policy"
+        }
+      ],
+      "events": [
+        {
+          "label": "Break duration leads to half-open probe",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "recover",
+      "title": "Successful probe closes the circuit",
+      "activeNode": "closed",
+      "explanation": "If permitted probe calls succeed, the breaker closes and normal traffic resumes. If they fail, it reopens for another break period.",
+      "code": "// Successful probe:\n// Half-Open -> Closed\n// Failed probe:\n// Half-Open -> Open",
+      "activeLines": [
+        1,
+        2,
+        3,
+        4
+      ],
+      "output": "Dependency recovered; circuit closed",
+      "variables": [
+        {
+          "name": "FinalState",
+          "value": "Closed",
+          "type": "breaker state"
+        },
+        {
+          "name": "Traffic",
+          "value": "Restored",
+          "type": "state"
+        }
+      ],
+      "events": [
+        {
+          "label": "Successful probe closes the circuit",
+          "kind": "success"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,387 @@
+{
+  "id": "efcore-relationships-navigation",
+  "category": "Entity Framework Core",
+  "posterTheme": "theme-violet",
+  "badge": "INTERACTIVE",
+  "title": "Relationships and Navigation Properties",
+  "shortTitle": "Relationships",
+  "summary": "Explore one-to-many, one-to-one, and many-to-many relationships using foreign keys, navigation properties, and EF Core model configuration.",
+  "nodes": [
+    {
+      "id": "entities",
+      "label": "Entity Classes",
+      "description": "CLR classes define the related database entities."
+    },
+    {
+      "id": "navigation",
+      "label": "Navigation Properties",
+      "description": "Properties provide object-level access to related entities."
+    },
+    {
+      "id": "foreign-key",
+      "label": "Foreign Key",
+      "description": "A key property connects dependent rows to principal rows."
+    },
+    {
+      "id": "model",
+      "label": "EF Core Model",
+      "description": "EF Core discovers or configures relationship metadata."
+    },
+    {
+      "id": "database",
+      "label": "Database Schema",
+      "description": "Tables and constraints represent the relationships."
+    },
+    {
+      "id": "query",
+      "label": "Related Data Query",
+      "description": "Queries can load related entities."
+    },
+    {
+      "id": "object-graph",
+      "label": "Object Graph",
+      "description": "Related entities form an in-memory object graph."
+    }
+  ],
+  "steps": [
+    {
+      "id": "define-entities",
+      "title": "Define Principal and Dependent Entities",
+      "activeNode": "entities",
+      "explanation": "In a one-to-many relationship, one principal entity can be related to many dependent entities. For example, one Category can have multiple Products.",
+      "code": "public class Category\n          {\n              public int Id { get; set; }\n              public string Name { get; set; } = \"\";\n              public ICollection<Product> Products { get; set; }\n                  = new List<Product>();\n          }\n\n          public class Product\n          {\n              public int Id { get; set; }\n              public string Name { get; set; } = \"\";\n          }",
+      "activeLines": [
+        1,
+        3,
+        4,
+        5,
+        10,
+        11
+      ],
+      "output": "Principal: Category\nDependent: Product\nRelationship: One-to-Many",
+      "variables": [
+        {
+          "name": "principal",
+          "value": "Category",
+          "type": "Entity"
+        },
+        {
+          "name": "dependent",
+          "value": "Product",
+          "type": "Entity"
+        },
+        {
+          "name": "cardinality",
+          "value": "1 : Many",
+          "type": "Relationship"
+        }
+      ],
+      "events": [
+        {
+          "label": "Entity classes defined",
+          "kind": "success"
+        },
+        {
+          "label": "One-to-many relationship identified",
+          "kind": "info"
+        }
+      ]
+    },
+    {
+      "id": "navigation-properties",
+      "title": "Add Navigation Properties",
+      "activeNode": "navigation",
+      "explanation": "The principal collection navigation represents its related products. The dependent reference navigation represents the category associated with one product. Navigation properties allow developers to work with relationships using object-oriented code.",
+      "code": "public class Category\n          {\n              public int Id { get; set; }\n              public ICollection<Product> Products { get; set; }\n                  = new List<Product>();\n          }\n\n          public class Product\n          {\n              public int Id { get; set; }\n              public Category? Category { get; set; }\n          }",
+      "activeLines": [
+        1,
+        4,
+        5,
+        8,
+        11
+      ],
+      "output": "Category.Products → Collection<Product>\nProduct.Category → Category reference",
+      "variables": [
+        {
+          "name": "principalNavigation",
+          "value": "Products",
+          "type": "Collection"
+        },
+        {
+          "name": "dependentNavigation",
+          "value": "Category",
+          "type": "Reference"
+        }
+      ],
+      "events": [
+        {
+          "label": "Collection navigation configured",
+          "kind": "success"
+        },
+        {
+          "label": "Reference navigation configured",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "foreign-key-property",
+      "title": "Define the Foreign Key",
+      "activeNode": "foreign-key",
+      "explanation": "A foreign key property on the dependent entity stores the principal key value. EF Core convention recognizes CategoryId as the foreign key for a Category navigation in this example.",
+      "code": "public class Product\n          {\n              public int Id { get; set; }\n              public string Name { get; set; } = \"\";\n\n              public int CategoryId { get; set; }\n              public Category? Category { get; set; }\n          }",
+      "activeLines": [
+        1,
+        6,
+        7
+      ],
+      "output": "Product.CategoryId → Category.Id\nForeign key relationship identified",
+      "variables": [
+        {
+          "name": "Category.Id",
+          "value": "5",
+          "type": "int"
+        },
+        {
+          "name": "Product.CategoryId",
+          "value": "5",
+          "type": "int"
+        },
+        {
+          "name": "foreignKey",
+          "value": "CategoryId",
+          "type": "string"
+        }
+      ],
+      "events": [
+        {
+          "label": "Foreign key property identified",
+          "kind": "success"
+        },
+        {
+          "label": "Relationship convention applied",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "configure-model",
+      "title": "Configure the EF Core Relationship",
+      "activeNode": "model",
+      "explanation": "EF Core can discover common relationships by convention. Fluent API configuration can make the relationship explicit and configure delete behavior, requiredness, and other relationship details.",
+      "code": "modelBuilder.Entity<Product>()\n              .HasOne(p => p.Category)\n              .WithMany(c => c.Products)\n              .HasForeignKey(p => p.CategoryId)\n              .OnDelete(DeleteBehavior.Restrict);",
+      "activeLines": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "output": "Product → Category\nOne Category has many Products\nDelete behavior: Restrict",
+      "variables": [
+        {
+          "name": "relationship",
+          "value": "One-to-Many",
+          "type": "string"
+        },
+        {
+          "name": "foreignKey",
+          "value": "CategoryId",
+          "type": "string"
+        },
+        {
+          "name": "deleteBehavior",
+          "value": "Restrict",
+          "type": "DeleteBehavior"
+        }
+      ],
+      "events": [
+        {
+          "label": "Relationship configured",
+          "kind": "success"
+        },
+        {
+          "label": "Delete behavior configured",
+          "kind": "info"
+        }
+      ]
+    },
+    {
+      "id": "one-to-one",
+      "title": "Configure a one-to-one relationship",
+      "activeNode": "model",
+      "explanation": "Each Product has at most one ProductDetail, and each detail belongs to one Product.",
+      "code": "modelBuilder.Entity<Product>()\n    .HasOne(p => p.Detail)\n    .WithOne(d => d.Product)\n    .HasForeignKey<ProductDetail>(d => d.ProductId);",
+      "output": "One Product → one ProductDetail",
+      "variables": [
+        {
+          "name": "cardinality",
+          "value": "1 : 1",
+          "type": "Relationship"
+        }
+      ],
+      "events": [
+        {
+          "label": "One-to-one configured",
+          "kind": "success"
+        }
+      ],
+      "activeLines": [
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "id": "many-to-many",
+      "title": "Configure a many-to-many relationship",
+      "activeNode": "model",
+      "explanation": "Products can have many Tags and Tags many Products. EF Core can create the join table for you.",
+      "code": "modelBuilder.Entity<Product>()\n    .HasMany(p => p.Tags)\n    .WithMany(t => t.Products);",
+      "output": "Products ↔ Tags through a join table",
+      "variables": [
+        {
+          "name": "cardinality",
+          "value": "Many : Many",
+          "type": "Relationship"
+        }
+      ],
+      "events": [
+        {
+          "label": "Many-to-many configured",
+          "kind": "success"
+        }
+      ],
+      "activeLines": [
+        1,
+        2,
+        3
+      ]
+    },
+    {
+      "id": "database-schema",
+      "title": "Represent the Relationship in the Database",
+      "activeNode": "database",
+      "explanation": "A relational database represents this relationship using a foreign key constraint. The Products table contains CategoryId, which references the primary key of Categories.",
+      "code": "CREATE TABLE Categories\n          (\n              Id INT PRIMARY KEY,\n              Name NVARCHAR(100) NOT NULL\n          );\n\n          CREATE TABLE Products\n          (\n              Id INT PRIMARY KEY,\n              Name NVARCHAR(150) NOT NULL,\n              CategoryId INT NOT NULL,\n              CONSTRAINT FK_Products_Categories\n                  FOREIGN KEY (CategoryId)\n                  REFERENCES Categories(Id)\n          );",
+      "activeLines": [
+        1,
+        3,
+        4,
+        7,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14
+      ],
+      "output": "Categories table created\nProducts.CategoryId references Categories.Id",
+      "variables": [
+        {
+          "name": "principalTable",
+          "value": "Categories",
+          "type": "Table"
+        },
+        {
+          "name": "dependentTable",
+          "value": "Products",
+          "type": "Table"
+        },
+        {
+          "name": "constraint",
+          "value": "FK_Products_Categories",
+          "type": "ForeignKey"
+        }
+      ],
+      "events": [
+        {
+          "label": "Foreign key constraint created",
+          "kind": "success"
+        },
+        {
+          "label": "Referential integrity enforced",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "query-related-data",
+      "title": "Query Related Entities",
+      "activeNode": "query",
+      "explanation": "A relationship does not mean related entities are always loaded automatically. A query can explicitly request related data with Include, or use another loading strategy depending on the application configuration.",
+      "code": "var categories = await _context.Categories\n              .Include(c => c.Products)\n              .ToListAsync();",
+      "activeLines": [
+        1,
+        2,
+        3
+      ],
+      "output": "Categories queried\nRelated Products included",
+      "variables": [
+        {
+          "name": "queryRoot",
+          "value": "Categories",
+          "type": "DbSet"
+        },
+        {
+          "name": "include",
+          "value": "Products",
+          "type": "Navigation"
+        }
+      ],
+      "events": [
+        {
+          "label": "Related data requested",
+          "kind": "success"
+        },
+        {
+          "label": "Include applied",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "build-object-graph",
+      "title": "Build the Object Graph",
+      "activeNode": "object-graph",
+      "explanation": "EF Core materializes the principal and dependent entities. With tracking enabled, relationship fix-up can connect entities already tracked by the same context, keeping their navigation properties and foreign key values consistent.",
+      "code": "var category = categories\n              .First(c => c.Id == 5);\n\n          foreach (var product in category.Products)\n          {\n              Console.WriteLine(product.Name);\n          }",
+      "activeLines": [
+        1,
+        2,
+        4,
+        5,
+        7
+      ],
+      "output": "Category: Electronics\nProducts: Laptop, Monitor, Keyboard",
+      "variables": [
+        {
+          "name": "category.Id",
+          "value": "5",
+          "type": "int"
+        },
+        {
+          "name": "category.Products.Count",
+          "value": "3",
+          "type": "int"
+        },
+        {
+          "name": "objectGraph",
+          "value": "Connected",
+          "type": "string"
+        }
+      ],
+      "events": [
+        {
+          "label": "Related entities materialized",
+          "kind": "success"
+        },
+        {
+          "label": "Navigation graph available",
+          "kind": "success"
+        }
+      ]
+    }
+  ]
+}

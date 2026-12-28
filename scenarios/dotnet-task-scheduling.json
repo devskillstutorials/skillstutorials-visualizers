@@ -1,0 +1,270 @@
+{
+  "id": "dotnet-task-scheduling",
+  "category": "C# and .NET Internals",
+  "posterTheme": "theme-indigo",
+  "badge": "INTERACTIVE",
+  "title": "Task Scheduling",
+  "shortTitle": "Task Scheduling",
+  "summary": "Explore Task creation, TaskScheduler, work queues, ThreadPool execution and continuations.",
+  "nodes": [
+    {
+      "id": "app",
+      "label": "Application",
+      "description": "Creates work"
+    },
+    {
+      "id": "task",
+      "label": "Task",
+      "description": "Represents an operation"
+    },
+    {
+      "id": "scheduler",
+      "label": "TaskScheduler",
+      "description": "Schedules task execution"
+    },
+    {
+      "id": "queue",
+      "label": "Work Queue",
+      "description": "Holds queued work"
+    },
+    {
+      "id": "pool",
+      "label": "ThreadPool",
+      "description": "Provides worker threads"
+    },
+    {
+      "id": "worker",
+      "label": "Worker Thread",
+      "description": "Executes delegate"
+    },
+    {
+      "id": "continuation",
+      "label": "Continuation",
+      "description": "Runs dependent work"
+    }
+  ],
+  "steps": [
+    {
+      "id": "create",
+      "title": "Application creates a Task",
+      "activeNode": "app",
+      "explanation": "A Task represents an operation. Constructing a Task with its constructor does not start the delegate until it is started.",
+      "code": "Task work = new Task(() =>\n{\n    Console.WriteLine(\"Working\");\n});",
+      "activeLines": [
+        1,
+        2,
+        3
+      ],
+      "output": "Task created but not started",
+      "variables": [
+        {
+          "name": "TaskStatus",
+          "value": "Created",
+          "type": "TaskStatus"
+        },
+        {
+          "name": "Delegate",
+          "value": "Assigned",
+          "type": "Action"
+        }
+      ],
+      "events": [
+        {
+          "label": "Task instance created",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "start",
+      "title": "Task is scheduled for execution",
+      "activeNode": "task",
+      "explanation": "Calling Start schedules a task created with the Task constructor. Task.Run is commonly used to queue CPU-bound work to the default scheduler.",
+      "code": "Task work = new Task(DoWork);\nwork.Start();\n\nTask.Run(DoWork);",
+      "activeLines": [
+        1,
+        2,
+        4
+      ],
+      "output": "Work submitted for scheduling",
+      "variables": [
+        {
+          "name": "SchedulingRequested",
+          "value": "true",
+          "type": "bool"
+        },
+        {
+          "name": "TaskStatus",
+          "value": "WaitingToRun (transient)",
+          "type": "TaskStatus"
+        }
+      ],
+      "events": [
+        {
+          "label": "Task start requested",
+          "kind": "info"
+        }
+      ]
+    },
+    {
+      "id": "scheduler",
+      "title": "TaskScheduler accepts the task",
+      "activeNode": "scheduler",
+      "explanation": "TaskScheduler controls how tasks are scheduled. TaskScheduler.Default normally uses the .NET ThreadPool; custom schedulers can implement different policies.",
+      "code": "TaskScheduler scheduler = TaskScheduler.Default;\nTask.Factory.StartNew(DoWork,\n    CancellationToken.None,\n    TaskCreationOptions.None, scheduler);",
+      "activeLines": [
+        1,
+        2,
+        3,
+        4
+      ],
+      "output": "Default TaskScheduler selected",
+      "variables": [
+        {
+          "name": "Scheduler",
+          "value": "TaskScheduler.Default",
+          "type": "TaskScheduler"
+        },
+        {
+          "name": "ExecutionModel",
+          "value": "ThreadPool-based",
+          "type": "description"
+        }
+      ],
+      "events": [
+        {
+          "label": "Scheduler selected",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "queue",
+      "title": "Scheduled work is queued or dispatched",
+      "activeNode": "queue",
+      "explanation": "The scheduler arranges execution of the delegate. Runtime queue details can involve local and global ThreadPool queues and are implementation details.",
+      "code": "Task task = Task.Run(() =>\n{\n    ProcessData();\n});",
+      "activeLines": [
+        1,
+        2,
+        3
+      ],
+      "output": "Work item submitted",
+      "variables": [
+        {
+          "name": "WorkItem",
+          "value": "ProcessData",
+          "type": "delegate"
+        },
+        {
+          "name": "QueueState",
+          "value": "Queued or dispatched",
+          "type": "state"
+        }
+      ],
+      "events": [
+        {
+          "label": "Work submitted",
+          "kind": "info"
+        }
+      ]
+    },
+    {
+      "id": "worker",
+      "title": "ThreadPool worker executes the delegate",
+      "activeNode": "pool",
+      "explanation": "A ThreadPool worker can pick up queued work. A Task is not a thread; it represents an operation that may execute using a worker thread.",
+      "code": "Task.Run(() =>\n{\n    Console.WriteLine(\n        Environment.CurrentManagedThreadId);\n});",
+      "activeLines": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "output": "Delegate executing on a worker thread",
+      "variables": [
+        {
+          "name": "Execution",
+          "value": "Delegate running",
+          "type": "state"
+        },
+        {
+          "name": "Thread",
+          "value": "ThreadPool worker",
+          "type": "thread"
+        }
+      ],
+      "events": [
+        {
+          "label": "Worker began execution",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "complete",
+      "title": "Task delegate finishes",
+      "activeNode": "worker",
+      "explanation": "A successful delegate completes the task as RanToCompletion. Exceptions fault the task, while cooperative cancellation can complete it as Canceled.",
+      "code": "Task<int> calculation = Task.Run(() =>\n{\n    return 20 + 22;\n});\nint result = await calculation;",
+      "activeLines": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "output": "42",
+      "variables": [
+        {
+          "name": "TaskStatus",
+          "value": "RanToCompletion",
+          "type": "TaskStatus"
+        },
+        {
+          "name": "Result",
+          "value": "42",
+          "type": "int"
+        }
+      ],
+      "events": [
+        {
+          "label": "Task completed successfully",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "continuation",
+      "title": "Dependent continuation runs after completion",
+      "activeNode": "continuation",
+      "explanation": "A continuation represents work scheduled after another task completes. For most application code, async and await provide clearer composition than manual ContinueWith chains.",
+      "code": "Task<int> first = Task.Run(() => 42);\nTask<string> next = first.ContinueWith(\n    completed => $\"Result: {completed.Result}\");",
+      "activeLines": [
+        1,
+        2,
+        3
+      ],
+      "output": "Result: 42",
+      "variables": [
+        {
+          "name": "Antecedent",
+          "value": "Completed",
+          "type": "Task<int>"
+        },
+        {
+          "name": "Continuation",
+          "value": "Completed",
+          "type": "Task<string>"
+        }
+      ],
+      "events": [
+        {
+          "label": "Dependent work completed",
+          "kind": "success"
+        }
+      ]
+    }
+  ]
+}

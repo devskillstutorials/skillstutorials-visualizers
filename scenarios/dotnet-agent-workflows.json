@@ -1,0 +1,171 @@
+{
+  "id": "dotnet-agent-workflows",
+  "category": ".NET & AI Integration",
+  "posterTheme": "theme-indigo",
+  "badge": "INTERACTIVE",
+  "title": "Agentic Workflows & State Management in .NET",
+  "shortTitle": ".NET Agent Workflows",
+  "summary": "Trace a multi-step .NET agent loop across planning, tool calls, step-count/token bounds, state persistence, reflection, and safe completion.",
+  "nodes": [
+    {
+      "id": "goal",
+      "label": "Goal & State Init",
+      "description": "Loads workflow state, budget, and step limits"
+    },
+    {
+      "id": "plan-step",
+      "label": "Plan & Decide",
+      "description": "Model chooses next action or final answer"
+    },
+    {
+      "id": "act-step",
+      "label": "Execute Action",
+      "description": "Runs C# tool or sub-task within budget"
+    },
+    {
+      "id": "bounds",
+      "label": "Guard & Loop Cap",
+      "description": "Checks max steps, tokens, and state updates"
+    },
+    {
+      "id": "done",
+      "label": "Final Outcome",
+      "description": "Persists state and returns result"
+    }
+  ],
+  "steps": [
+    {
+      "id": "ag-init",
+      "title": "Initialize agent state and execution bounds",
+      "activeNode": "goal",
+      "explanation": "Every agentic run needs explicit limits—such as max iterations and total token/time budget—plus persisted workflow state.",
+      "code": "var state = new AgentState(Goal: goal, MaxSteps: 6, Step: 0);\nstate.History.Add(new ChatMessage(ChatRole.User, goal));",
+      "activeLines": [
+        1,
+        2
+      ],
+      "output": "Initialized AgentState (MaxSteps: 6, Step: 0)",
+      "variables": [
+        {
+          "name": "MaxSteps",
+          "value": "6",
+          "type": "int"
+        },
+        {
+          "name": "CurrentStep",
+          "value": "0",
+          "type": "int"
+        }
+      ],
+      "events": [
+        {
+          "label": "Agent state initialized",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "ag-plan",
+      "title": "Determine next step or conclude task",
+      "activeNode": "plan-step",
+      "explanation": "At each iteration, the model inspects current state and either selects a tool to gather/change information or emits the final response.",
+      "code": "state.Step++;\nvar response = await chatClient.GetResponseAsync(state.History, options, ct);",
+      "activeLines": [
+        1,
+        2
+      ],
+      "output": "Step 1: Model selected diagnostic tool",
+      "variables": [
+        {
+          "name": "CurrentStep",
+          "value": "1",
+          "type": "int"
+        }
+      ],
+      "events": [
+        {
+          "label": "Next agent step planned",
+          "kind": "info"
+        }
+      ]
+    },
+    {
+      "id": "ag-act",
+      "title": "Execute tool and append observation to state",
+      "activeNode": "act-step",
+      "explanation": "Run the requested C# tool and record its output in the agent's message/state history for the next reasoning step.",
+      "code": "state.History.AddRange(response.Messages); // includes function calls\nforeach (var call in response.Messages.SelectMany(m => m.Contents).OfType<FunctionCallContent>())\n{\n    var result = await RunRequestedToolAsync(call, ct);\n    state.History.Add(new ChatMessage(ChatRole.Tool,\n        [new FunctionResultContent(call.CallId, result)]));\n}",
+      "activeLines": [
+        1,
+        2,
+        4,
+        5,
+        6
+      ],
+      "output": "Tool executed and observation appended to state",
+      "variables": [
+        {
+          "name": "HistoryCount",
+          "value": "Updated",
+          "type": "int"
+        }
+      ],
+      "events": [
+        {
+          "label": "Agent action executed",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "ag-bounds",
+      "title": "Check step limits and termination conditions",
+      "activeNode": "bounds",
+      "explanation": "Prevent infinite loops by enforcing MaxSteps and checking whether the model has reached a complete answer.",
+      "code": "if (state.Step >= state.MaxSteps)\n    return \"Reached maximum step limit; returning partial findings.\";",
+      "activeLines": [
+        1,
+        2
+      ],
+      "output": "Loop guard evaluated (Step 1 < MaxSteps 6)",
+      "variables": [
+        {
+          "name": "WithinBudget",
+          "value": "true",
+          "type": "bool"
+        }
+      ],
+      "events": [
+        {
+          "label": "Loop bounds verified",
+          "kind": "info"
+        }
+      ]
+    },
+    {
+      "id": "ag-done",
+      "title": "Persist final state and return outcome",
+      "activeNode": "done",
+      "explanation": "Save the completed workflow state and return a structured result summarizing actions taken and final conclusions.",
+      "code": "await stateStore.SaveAsync(state, ct);\nreturn new AgentRunResult(state.Step, finalAnswer);",
+      "activeLines": [
+        1,
+        2
+      ],
+      "output": "AgentState saved and AgentRunResult returned",
+      "variables": [
+        {
+          "name": "Status",
+          "value": "Completed",
+          "type": "state"
+        }
+      ],
+      "events": [
+        {
+          "label": "Agent workflow completed",
+          "kind": "success"
+        }
+      ]
+    }
+  ]
+}

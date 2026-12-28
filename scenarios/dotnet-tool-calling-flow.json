@@ -1,0 +1,216 @@
+{
+  "id": "dotnet-tool-calling-flow",
+  "category": ".NET & AI Integration",
+  "posterTheme": "theme-violet",
+  "badge": "INTERACTIVE",
+  "title": "Tool Calling & Function Invocation in .NET",
+  "shortTitle": ".NET Tool Calling",
+  "summary": "Follow strongly typed C# methods exposed as AI tools through JSON schema advertisement, model tool selection, parameter validation, execution, and result return.",
+  "nodes": [
+    {
+      "id": "tools",
+      "label": "C# Tool Definitions",
+      "description": "Wraps typed methods with descriptions and schemas"
+    },
+    {
+      "id": "request",
+      "label": "Completion + Tools",
+      "description": "Sends prompt and available function declarations"
+    },
+    {
+      "id": "select",
+      "label": "Tool Call Decision",
+      "description": "Model requests one or more function calls"
+    },
+    {
+      "id": "invoke",
+      "label": "Validate & Execute C#",
+      "description": "Checks arguments, auth, and runs C# code"
+    },
+    {
+      "id": "return-tool",
+      "label": "Feed Tool Result",
+      "description": "Sends structured tool output back to model"
+    },
+    {
+      "id": "final",
+      "label": "Final Assistant Reply",
+      "description": "Synthesizes answer using tool output"
+    }
+  ],
+  "steps": [
+    {
+      "id": "tc-defs",
+      "title": "Define clear, strongly typed C# tool methods",
+      "activeNode": "tools",
+      "explanation": "Expose focused C# methods with descriptive names, parameter descriptions, and safe return types so the model knows when and how to call each tool.",
+      "code": "[Description(\"Gets current inventory count and price for a product SKU.\")]\npublic async Task<StockInfo> GetStockAsync(\n    [Description(\"Product SKU code, e.g. SKU-101\")] string sku,\n    CancellationToken ct)",
+      "activeLines": [
+        1,
+        2,
+        3,
+        4
+      ],
+      "output": "Registered GetStockAsync tool with parameter schema",
+      "variables": [
+        {
+          "name": "ToolName",
+          "value": "GetStockAsync",
+          "type": "string"
+        },
+        {
+          "name": "RequiredParam",
+          "value": "sku",
+          "type": "string"
+        }
+      ],
+      "events": [
+        {
+          "label": "C# tool schema generated",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "tc-send",
+      "title": "Send chat request with registered tools",
+      "activeNode": "request",
+      "explanation": "Attach the tool definitions to ChatOptions.Tools when calling the chat client so the model can choose between answering directly or calling a tool.",
+      "code": "var options = new ChatOptions\n{\n    Tools = [AIFunctionFactory.Create(inventory.GetStockAsync)]\n};\nvar response = await chatClient.GetResponseAsync(messages, options, ct);",
+      "activeLines": [
+        1,
+        2,
+        3,
+        4
+      ],
+      "output": "Sent prompt + GetStockAsync tool schema to model",
+      "variables": [
+        {
+          "name": "ToolsAttached",
+          "value": "1",
+          "type": "int"
+        }
+      ],
+      "events": [
+        {
+          "label": "Prompt and tools sent",
+          "kind": "info"
+        }
+      ]
+    },
+    {
+      "id": "tc-select",
+      "title": "Model returns a FunctionCallContent request",
+      "activeNode": "select",
+      "explanation": "Instead of guessing stock numbers, the model emits a tool call requesting GetStockAsync with sku = \"SKU-101\".",
+      "code": "var call = response.Messages\n    .SelectMany(m => m.Contents)\n    .OfType<FunctionCallContent>()\n    .FirstOrDefault();\nif (call is null) return response.Text;",
+      "activeLines": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "output": "Model requested tool: GetStockAsync(sku = \"SKU-101\")",
+      "variables": [
+        {
+          "name": "RequestedTool",
+          "value": "GetStockAsync",
+          "type": "string"
+        },
+        {
+          "name": "ArgSku",
+          "value": "SKU-101",
+          "type": "string"
+        }
+      ],
+      "events": [
+        {
+          "label": "Function call requested by model",
+          "kind": "info"
+        }
+      ]
+    },
+    {
+      "id": "tc-exec",
+      "title": "Validate arguments and execute C# logic",
+      "activeNode": "invoke",
+      "explanation": "Validate inputs and caller permissions, then execute the real C# service or database query.",
+      "code": "var sku = call.Arguments?[\"sku\"]?.ToString() ?? string.Empty;\nvar stock = await inventory.GetStockAsync(sku, ct);",
+      "activeLines": [
+        1,
+        2
+      ],
+      "output": "Executed GetStockAsync(\"SKU-101\") -> Qty: 14, Price: $49.00",
+      "variables": [
+        {
+          "name": "Quantity",
+          "value": "14",
+          "type": "int"
+        },
+        {
+          "name": "UnitPrice",
+          "value": "$49.00",
+          "type": "decimal"
+        }
+      ],
+      "events": [
+        {
+          "label": "C# tool executed",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "tc-feed",
+      "title": "Append FunctionResultContent to conversation",
+      "activeNode": "return-tool",
+      "explanation": "Return the tool result matching the call ID back in the message list so the model can read the exact data.",
+      "code": "messages.AddRange(response.Messages); // includes the function call\nmessages.Add(new ChatMessage(ChatRole.Tool, [\n    new FunctionResultContent(call.CallId, stock)\n]));",
+      "activeLines": [
+        1,
+        2,
+        3
+      ],
+      "output": "Function call and matching result appended",
+      "variables": [
+        {
+          "name": "Role",
+          "value": "ChatRole.Tool",
+          "type": "ChatRole"
+        }
+      ],
+      "events": [
+        {
+          "label": "Tool output fed to model",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "tc-final",
+      "title": "Model produces final grounded response",
+      "activeNode": "final",
+      "explanation": "The model completes its turn using the verified tool output and returns the final answer to the caller.",
+      "code": "var finalReply = await chatClient.GetResponseAsync(messages, options, ct);\nreturn finalReply.Text;",
+      "activeLines": [
+        1,
+        2
+      ],
+      "output": "Final reply: \"SKU-101 is in stock (14 units) at $49.00.\"",
+      "variables": [
+        {
+          "name": "ToolLoopCompleted",
+          "value": "true",
+          "type": "bool"
+        }
+      ],
+      "events": [
+        {
+          "label": "Final answer generated",
+          "kind": "success"
+        }
+      ]
+    }
+  ]
+}

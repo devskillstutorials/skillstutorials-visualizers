@@ -1,0 +1,264 @@
+{
+  "id": "api-gateway",
+  "category": "Distributed Systems and Resilience",
+  "posterTheme": "theme-purple",
+  "badge": "INTERACTIVE",
+  "title": "API Gateway",
+  "shortTitle": "API Gateway",
+  "summary": "Show how a client sends one request to an API Gateway, which applies cross-cutting policies and routes the request to a backend service.",
+  "nodes": [
+    {
+      "id": "client",
+      "label": "Client",
+      "description": "Calls public API"
+    },
+    {
+      "id": "gateway",
+      "label": "API Gateway",
+      "description": "Single entry point"
+    },
+    {
+      "id": "auth",
+      "label": "Authentication",
+      "description": "Validates caller"
+    },
+    {
+      "id": "routing",
+      "label": "Route Selection",
+      "description": "Chooses backend"
+    },
+    {
+      "id": "service",
+      "label": "Backend Service",
+      "description": "Processes request"
+    },
+    {
+      "id": "aggregation",
+      "label": "Response Handling",
+      "description": "Transforms or combines response"
+    },
+    {
+      "id": "client-result",
+      "label": "Client Response",
+      "description": "Receives result"
+    }
+  ],
+  "steps": [
+    {
+      "id": "client-request",
+      "title": "Client calls the gateway",
+      "activeNode": "client",
+      "explanation": "The client uses the gateway as the public entry point instead of knowing the internal addresses of individual services.",
+      "code": "GET /api/catalog/products/42\nHost: api.example.com",
+      "activeLines": [
+        1,
+        2
+      ],
+      "output": "Request sent to gateway",
+      "variables": [
+        {
+          "name": "PublicRoute",
+          "value": "/api/catalog/products/42",
+          "type": "path"
+        },
+        {
+          "name": "ClientKnowsServices",
+          "value": "false",
+          "type": "bool"
+        }
+      ],
+      "events": [
+        {
+          "label": "Client calls the gateway",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "gateway-entry",
+      "title": "Gateway receives the request",
+      "activeNode": "gateway",
+      "explanation": "The gateway accepts the external request and provides a centralized place for routing and selected cross-cutting concerns.",
+      "code": "app.MapReverseProxy();\n// Gateway configuration maps public routes\n// to internal destination services.",
+      "activeLines": [
+        1,
+        2,
+        3
+      ],
+      "output": "Gateway request context created",
+      "variables": [
+        {
+          "name": "Gateway",
+          "value": "API Gateway",
+          "type": "component"
+        },
+        {
+          "name": "RequestId",
+          "value": "req-1042",
+          "type": "correlation id"
+        }
+      ],
+      "events": [
+        {
+          "label": "Gateway receives the request",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "security",
+      "title": "Gateway applies authentication policy",
+      "activeNode": "auth",
+      "explanation": "The gateway can validate credentials or delegate authentication to an identity platform. Backend services should still enforce authorization appropriate to their responsibilities.",
+      "code": "app.UseAuthentication();\napp.UseAuthorization();\n\napp.MapReverseProxy().RequireAuthorization();",
+      "activeLines": [
+        1,
+        2,
+        4
+      ],
+      "output": "Caller identity evaluated",
+      "variables": [
+        {
+          "name": "Authentication",
+          "value": "Validated",
+          "type": "state"
+        },
+        {
+          "name": "Policy",
+          "value": "Gateway policy",
+          "type": "authorization"
+        }
+      ],
+      "events": [
+        {
+          "label": "Gateway applies authentication policy",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "route",
+      "title": "Gateway selects a destination",
+      "activeNode": "routing",
+      "explanation": "Route configuration maps the public path to a backend destination. Rewriting, load balancing and service discovery may also participate.",
+      "code": "// Example route configuration concept\n// /api/catalog/{**catch-all}\n//       -> http://catalog-service/{**catch-all}",
+      "activeLines": [
+        1,
+        2,
+        3
+      ],
+      "output": "Catalog service selected",
+      "variables": [
+        {
+          "name": "Destination",
+          "value": "catalog-service",
+          "type": "service"
+        },
+        {
+          "name": "Path",
+          "value": "/products/42",
+          "type": "rewritten path"
+        }
+      ],
+      "events": [
+        {
+          "label": "Gateway selects a destination",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "backend",
+      "title": "Backend service processes request",
+      "activeNode": "service",
+      "explanation": "The selected service performs its own business operation and returns a response. Internal services should not assume that gateway routing alone provides all security controls.",
+      "code": "app.MapGet(\"/products/{id:int}\",\n    async (int id, CatalogService catalog) =>\n        await catalog.GetProduct(id));",
+      "activeLines": [
+        1,
+        2,
+        3
+      ],
+      "output": "Backend service returned product",
+      "variables": [
+        {
+          "name": "Service",
+          "value": "CatalogService",
+          "type": "backend"
+        },
+        {
+          "name": "ProductId",
+          "value": "42",
+          "type": "int"
+        }
+      ],
+      "events": [
+        {
+          "label": "Backend service processes request",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "response",
+      "title": "Gateway forwards or transforms response",
+      "activeNode": "aggregation",
+      "explanation": "The gateway returns the backend response, or can aggregate multiple backend responses when that is part of the API design. Avoid turning it into a large business-logic layer.",
+      "code": "// Gateway forwards the upstream response\n// to the original client.\n// Optional response transformation can occur here.",
+      "activeLines": [
+        1,
+        2,
+        3
+      ],
+      "output": "Upstream response forwarded",
+      "variables": [
+        {
+          "name": "UpstreamStatus",
+          "value": "200",
+          "type": "HTTP"
+        },
+        {
+          "name": "Transformation",
+          "value": "None",
+          "type": "policy"
+        }
+      ],
+      "events": [
+        {
+          "label": "Gateway forwards or transforms response",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "client-result",
+      "title": "Client receives gateway response",
+      "activeNode": "client-result",
+      "explanation": "The client receives a stable public API response without needing to know which internal service handled the request.",
+      "code": "HTTP/1.1 200 OK\nContent-Type: application/json\n\n{\"id\":42,\"name\":\"Keyboard\"}",
+      "activeLines": [
+        1,
+        2,
+        4
+      ],
+      "output": "Gateway response delivered",
+      "variables": [
+        {
+          "name": "StatusCode",
+          "value": "200",
+          "type": "HTTP"
+        },
+        {
+          "name": "BackendVisibleToClient",
+          "value": "false",
+          "type": "bool"
+        }
+      ],
+      "events": [
+        {
+          "label": "Client receives gateway response",
+          "kind": "success"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,258 @@
+{
+  "id": "rag-retrieval-pipeline",
+  "category": "AI Lifecycle (Generic)",
+  "posterTheme": "theme-violet",
+  "badge": "INTERACTIVE",
+  "title": "RAG (Retrieval-Augmented Generation) Pipeline",
+  "shortTitle": "RAG Pipeline",
+  "summary": "Follow a user query through query rewriting, hybrid/vector retrieval, reranking, context packing, citation-aware generation, and grounding checks.",
+  "nodes": [
+    {
+      "id": "ingest",
+      "label": "Ingestion & Chunking",
+      "description": "Splits docs into clean, metadata-tagged chunks"
+    },
+    {
+      "id": "index",
+      "label": "Embeddings & Index",
+      "description": "Stores dense vectors and lexical/metadata indexes"
+    },
+    {
+      "id": "query",
+      "label": "Query Preparation",
+      "description": "Normalizes or expands the user question"
+    },
+    {
+      "id": "search",
+      "label": "Hybrid Retrieval",
+      "description": "Fetches candidate chunks via vector + keyword search"
+    },
+    {
+      "id": "rerank",
+      "label": "Reranking & Filtering",
+      "description": "Scores top candidates and applies access filters"
+    },
+    {
+      "id": "generate",
+      "label": "Grounded Generation",
+      "description": "Synthesizes answer strictly from retrieved context"
+    },
+    {
+      "id": "verify",
+      "label": "Citation & Grounding",
+      "description": "Checks claims against sources before returning"
+    }
+  ],
+  "steps": [
+    {
+      "id": "rag-ingest",
+      "title": "Parse and chunk source documents",
+      "activeNode": "ingest",
+      "explanation": "Break long documents along section or semantic boundaries with modest overlap so headings and surrounding context are not severed.",
+      "code": "chunks = chunk_document(\n  doc_id=\"auth-guide\",\n  max_tokens=400,\n  overlap_tokens=60\n)",
+      "activeLines": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "output": "Document split into 18 overlapping chunks",
+      "variables": [
+        {
+          "name": "MaxTokens",
+          "value": "400",
+          "type": "int"
+        },
+        {
+          "name": "OverlapTokens",
+          "value": "60",
+          "type": "int"
+        }
+      ],
+      "events": [
+        {
+          "label": "Documents chunked with metadata",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "rag-index",
+      "title": "Generate embeddings and index chunks",
+      "activeNode": "index",
+      "explanation": "Compute vector embeddings for each chunk and store them alongside BM25/keyword fields and filterable metadata (source, date, permission group).",
+      "code": "for chunk in chunks:\n  vec = embed(chunk.text, model=\"text-embedding-3\")\n  vector_db.upsert(id=chunk.id, vector=vec, meta=chunk.meta)",
+      "activeLines": [
+        1,
+        2,
+        3
+      ],
+      "output": "18 vectors indexed with metadata",
+      "variables": [
+        {
+          "name": "EmbeddingModel",
+          "value": "text-embedding-3",
+          "type": "string"
+        },
+        {
+          "name": "IndexedCount",
+          "value": "18",
+          "type": "int"
+        }
+      ],
+      "events": [
+        {
+          "label": "Vector and metadata index updated",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "rag-query",
+      "title": "Prepare and clarify the user query",
+      "activeNode": "query",
+      "explanation": "Resolve pronouns from chat history and extract key terms so retrieval matches relevant passages even when phrasing is brief.",
+      "code": "raw_query = \"Why did token refresh fail for mobile?\"\nsearch_query = rewrite_with_history(raw_query, history)",
+      "activeLines": [
+        1,
+        2
+      ],
+      "output": "Rewritten query: \"JWT refresh token failure mobile client\"",
+      "variables": [
+        {
+          "name": "SearchQuery",
+          "value": "JWT refresh token failure mobile client",
+          "type": "string"
+        }
+      ],
+      "events": [
+        {
+          "label": "Query prepared for retrieval",
+          "kind": "info"
+        }
+      ]
+    },
+    {
+      "id": "rag-search",
+      "title": "Run hybrid search to gather candidates",
+      "activeNode": "search",
+      "explanation": "Combine semantic vector similarity with lexical/keyword matching to catch both conceptual matches and exact error codes, identifiers, or API names.",
+      "code": "candidates = hybrid_search(\n  query=search_query,\n  vector_top_k=20,\n  lexical_top_k=20\n)",
+      "activeLines": [
+        1,
+        2,
+        3,
+        4
+      ],
+      "output": "Retrieved 28 unique candidate chunks",
+      "variables": [
+        {
+          "name": "CandidateCount",
+          "value": "28",
+          "type": "int"
+        },
+        {
+          "name": "SearchMode",
+          "value": "Hybrid (Dense + Lexical)",
+          "type": "string"
+        }
+      ],
+      "events": [
+        {
+          "label": "Hybrid candidate retrieval completed",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "rag-rerank",
+      "title": "Filter permissions and rerank top passages",
+      "activeNode": "rerank",
+      "explanation": "Enforce user/tenant access rules and use a reranker or relevance threshold to select the sharpest passages for the context window.",
+      "code": "allowed = filter_by_acl(candidates, user.roles)\ntop_docs = rerank(allowed, search_query)[:4]",
+      "activeLines": [
+        1,
+        2
+      ],
+      "output": "Selected top 4 authorized passages",
+      "variables": [
+        {
+          "name": "SelectedChunks",
+          "value": "4",
+          "type": "int"
+        },
+        {
+          "name": "AclFiltered",
+          "value": "true",
+          "type": "bool"
+        }
+      ],
+      "events": [
+        {
+          "label": "Reranking and ACL filtering applied",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "rag-generate",
+      "title": "Generate answer grounded in context",
+      "activeNode": "generate",
+      "explanation": "Pass only the selected passages into the prompt with explicit instructions to cite sources and abstain when evidence is missing.",
+      "code": "answer = llm.complete(\n  system=\"Answer only from [Source] blocks. Cite chunk IDs.\",\n  context=format_citations(top_docs),\n  question=raw_query\n)",
+      "activeLines": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "output": "Draft answer generated with [auth-guide#3] citation",
+      "variables": [
+        {
+          "name": "CitationsIncluded",
+          "value": "true",
+          "type": "bool"
+        }
+      ],
+      "events": [
+        {
+          "label": "Grounded response generated",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "rag-verify",
+      "title": "Verify grounding before returning response",
+      "activeNode": "verify",
+      "explanation": "Check that claims match the retrieved text and no unsupported facts slipped in; if unsupported, return a safe fallback instead of hallucinating.",
+      "code": "if not is_supported(answer, top_docs):\n  return \"I don't have enough verified context to answer that.\"\nreturn answer",
+      "activeLines": [
+        1,
+        2,
+        3
+      ],
+      "output": "Grounding check passed\nResponse ready for user",
+      "variables": [
+        {
+          "name": "Grounded",
+          "value": "true",
+          "type": "bool"
+        },
+        {
+          "name": "Status",
+          "value": "Approved",
+          "type": "state"
+        }
+      ],
+      "events": [
+        {
+          "label": "Grounding verification succeeded",
+          "kind": "success"
+        }
+      ]
+    }
+  ]
+}

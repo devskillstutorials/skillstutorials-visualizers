@@ -1,0 +1,358 @@
+{
+  "id": "dbcontext-lifecycle",
+  "category": "Entity Framework Core",
+  "posterTheme": "theme-cyan",
+  "badge": "INTERACTIVE",
+  "title": "DbContext Lifecycle",
+  "shortTitle": "DbContext Lifecycle",
+  "summary": "Explore how EF Core creates, configures, uses, tracks, and disposes DbContext instances during an application request.",
+  "nodes": [
+    {
+      "id": "request",
+      "label": "Application Request",
+      "description": "An application operation requires database access."
+    },
+    {
+      "id": "di",
+      "label": "Dependency Injection",
+      "description": "The application resolves the registered DbContext."
+    },
+    {
+      "id": "context",
+      "label": "DbContext Instance",
+      "description": "The context manages database operations and entity tracking."
+    },
+    {
+      "id": "provider",
+      "label": "Database Provider",
+      "description": "The configured provider communicates with the database."
+    },
+    {
+      "id": "query",
+      "label": "Query Execution",
+      "description": "EF Core executes a database query."
+    },
+    {
+      "id": "tracking",
+      "label": "Change Tracker",
+      "description": "The context tracks entities retrieved or attached."
+    },
+    {
+      "id": "save",
+      "label": "SaveChanges",
+      "description": "Pending changes are persisted to the database."
+    },
+    {
+      "id": "dispose",
+      "label": "Dispose Context",
+      "description": "The context releases its resources."
+    }
+  ],
+  "steps": [
+    {
+      "id": "application-request",
+      "title": "Application Requests Database Access",
+      "activeNode": "request",
+      "explanation": "An API endpoint needs to retrieve or modify data. It uses an EF Core DbContext to communicate with the database rather than managing connections and SQL commands directly.",
+      "code": "public class ProductsController : ControllerBase\n          {\n              private readonly AppDbContext _context;\n\n              public ProductsController(AppDbContext context)\n              {\n                  _context = context;\n              }\n          }",
+      "activeLines": [
+        1,
+        3,
+        5,
+        7
+      ],
+      "output": "HTTP request received\nProductsController requires AppDbContext",
+      "variables": [
+        {
+          "name": "request",
+          "value": "GET /api/products",
+          "type": "HTTP"
+        },
+        {
+          "name": "context",
+          "value": "Required",
+          "type": "AppDbContext"
+        }
+      ],
+      "events": [
+        {
+          "label": "Application request received",
+          "kind": "success"
+        },
+        {
+          "label": "Database context required",
+          "kind": "info"
+        }
+      ]
+    },
+    {
+      "id": "register-context",
+      "title": "Register DbContext with Dependency Injection",
+      "activeNode": "di",
+      "explanation": "AddDbContext registers the context in the dependency injection container. Its default lifetime is scoped, which normally means one context instance per application request scope in an ASP.NET Core application.",
+      "code": "builder.Services.AddDbContext<AppDbContext>(\n              options =>\n                  options.UseSqlServer(\n                      builder.Configuration.GetConnectionString(\n                          \"DefaultConnection\"\n                      )\n                  )\n          );",
+      "activeLines": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7
+      ],
+      "output": "AppDbContext registered\nLifetime: Scoped\nProvider: SQL Server",
+      "variables": [
+        {
+          "name": "service",
+          "value": "AppDbContext",
+          "type": "Service"
+        },
+        {
+          "name": "lifetime",
+          "value": "Scoped",
+          "type": "string"
+        },
+        {
+          "name": "provider",
+          "value": "SQL Server",
+          "type": "string"
+        }
+      ],
+      "events": [
+        {
+          "label": "DbContext registered",
+          "kind": "success"
+        },
+        {
+          "label": "Scoped lifetime configured",
+          "kind": "info"
+        }
+      ]
+    },
+    {
+      "id": "resolve-context",
+      "title": "Dependency Injection Creates the Context",
+      "activeNode": "context",
+      "explanation": "When the controller is constructed, dependency injection resolves AppDbContext from the current scope. The context is designed as a short-lived unit of work and should not be shared across unrelated operations or used concurrently.",
+      "code": "public ProductsController(AppDbContext context)\n          {\n              _context = context;\n          }",
+      "activeLines": [
+        1,
+        3
+      ],
+      "output": "AppDbContext instance created\nInstance: Context-A",
+      "variables": [
+        {
+          "name": "contextId",
+          "value": "Context-A",
+          "type": "string"
+        },
+        {
+          "name": "contextState",
+          "value": "Active",
+          "type": "string"
+        },
+        {
+          "name": "lifetime",
+          "value": "Scoped",
+          "type": "string"
+        }
+      ],
+      "events": [
+        {
+          "label": "Context resolved",
+          "kind": "success"
+        },
+        {
+          "label": "Unit of work initialized",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "provider-configuration",
+      "title": "Context Uses the Database Provider",
+      "activeNode": "provider",
+      "explanation": "The SQL Server provider was configured once through AddDbContext in the DI registration step. Avoid repeating provider configuration in OnConfiguring or hard-coding a connection string; keep connection details in configuration or a managed secret store.",
+      "code": "// AppDbContext receives the configured options from DI.\npublic sealed class AppDbContext(\n    DbContextOptions<AppDbContext> options)\n    : DbContext(options)\n{\n    public DbSet<Product> Products => Set<Product>();\n}\n\n// Provider configuration is performed once in Program.cs\n// with AddDbContext(...UseSqlServer(connectionString)).",
+      "activeLines": [
+        2,
+        3,
+        4,
+        6
+      ],
+      "output": "Database provider: SQL Server\nConfigured once through dependency injection",
+      "variables": [
+        {
+          "name": "provider",
+          "value": "Microsoft SQL Server",
+          "type": "string"
+        },
+        {
+          "name": "database",
+          "value": "StoreDb",
+          "type": "string"
+        }
+      ],
+      "events": [
+        {
+          "label": "Provider configuration available",
+          "kind": "success"
+        },
+        {
+          "label": "Database operations ready",
+          "kind": "info"
+        }
+      ]
+    },
+    {
+      "id": "execute-query",
+      "title": "Execute a Database Query",
+      "activeNode": "query",
+      "explanation": "The context exposes DbSet properties for querying entities. When the query is enumerated or materialized, EF Core translates it and communicates with the database.",
+      "code": "var products = await _context.Products\n              .Where(p => p.IsActive)\n              .ToListAsync();",
+      "activeLines": [
+        1,
+        2,
+        3
+      ],
+      "output": "SQL query executed\nActive products retrieved: 5",
+      "variables": [
+        {
+          "name": "table",
+          "value": "Products",
+          "type": "DbSet<Product>"
+        },
+        {
+          "name": "filter",
+          "value": "IsActive = true",
+          "type": "Expression"
+        },
+        {
+          "name": "resultCount",
+          "value": "5",
+          "type": "int"
+        }
+      ],
+      "events": [
+        {
+          "label": "Query translated",
+          "kind": "success"
+        },
+        {
+          "label": "Database query completed",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "track-entities",
+      "title": "Change Tracker Manages Entities",
+      "activeNode": "tracking",
+      "explanation": "By default, entities returned from tracking queries are tracked by the context. EF Core records their original values and entity states so it can detect modifications during SaveChanges.",
+      "code": "var product = await _context.Products\n              .FirstAsync(p => p.Id == 101);\n\n          product.Name = \"Updated Laptop\";\n\n          // Entity is now marked as Modified\n          var state = _context.Entry(product).State;",
+      "activeLines": [
+        1,
+        2,
+        4,
+        7
+      ],
+      "output": "Product 101 retrieved\nEntity state: Modified",
+      "variables": [
+        {
+          "name": "product.Id",
+          "value": "101",
+          "type": "int"
+        },
+        {
+          "name": "product.Name",
+          "value": "Updated Laptop",
+          "type": "string"
+        },
+        {
+          "name": "entityState",
+          "value": "Modified",
+          "type": "EntityState"
+        }
+      ],
+      "events": [
+        {
+          "label": "Entity tracked",
+          "kind": "success"
+        },
+        {
+          "label": "Property modification detected",
+          "kind": "info"
+        }
+      ]
+    },
+    {
+      "id": "save-context",
+      "title": "Persist Changes",
+      "activeNode": "save",
+      "explanation": "SaveChangesAsync asks EF Core to detect changes, generate the required database commands, and execute them. A successful save normally updates tracked entity states to Unchanged.",
+      "code": "await _context.SaveChangesAsync();\n\n          var state = _context.Entry(product).State;\n\n          // State after successful save: Unchanged",
+      "activeLines": [
+        1,
+        3,
+        5
+      ],
+      "output": "UPDATE Products executed\nRows affected: 1\nEntity state: Unchanged",
+      "variables": [
+        {
+          "name": "saveResult",
+          "value": "1",
+          "type": "int"
+        },
+        {
+          "name": "entityState",
+          "value": "Unchanged",
+          "type": "EntityState"
+        }
+      ],
+      "events": [
+        {
+          "label": "Changes persisted",
+          "kind": "success"
+        },
+        {
+          "label": "Tracked state synchronized",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "dispose-context",
+      "title": "Dispose the DbContext",
+      "activeNode": "dispose",
+      "explanation": "When the request scope ends, dependency injection disposes the scoped DbContext. This releases its resources. A disposed context must not be reused.",
+      "code": "// Request scope ends: DI disposes AppDbContext.\n// Outside a request, create and dispose your own scope:\nawait using var scope = serviceProvider.CreateAsyncScope();\nvar context = scope.ServiceProvider.GetRequiredService<AppDbContext>();",
+      "activeLines": [
+        3,
+        4
+      ],
+      "output": "Request scope completed\nAppDbContext disposed",
+      "variables": [
+        {
+          "name": "contextState",
+          "value": "Disposed",
+          "type": "string"
+        },
+        {
+          "name": "requestScope",
+          "value": "Completed",
+          "type": "string"
+        }
+      ],
+      "events": [
+        {
+          "label": "Request scope ended",
+          "kind": "success"
+        },
+        {
+          "label": "Context resources released",
+          "kind": "success"
+        }
+      ]
+    }
+  ]
+}

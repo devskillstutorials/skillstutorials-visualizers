@@ -1,0 +1,470 @@
+{
+  "id": "oauth-oidc-flow",
+  "category": "ASP.NET Core Security",
+  "posterTheme": "theme-violet",
+  "badge": "INTERACTIVE",
+  "title": "OAuth 2.0 and OpenID Connect Flow",
+  "shortTitle": "OAuth 2.0 & OpenID Connect",
+  "summary": "Trace the Authorization Code flow with PKCE, from client redirection to authorization code exchange, access token issuance, ID token validation and application sign-in.",
+  "nodes": [
+    {
+      "id": "browser",
+      "label": "User Browser",
+      "description": "Starts sign-in"
+    },
+    {
+      "id": "client",
+      "label": "Client Application",
+      "description": "Creates authorization request"
+    },
+    {
+      "id": "authorization",
+      "label": "Authorization Server",
+      "description": "Handles authorization"
+    },
+    {
+      "id": "login",
+      "label": "Login Page",
+      "description": "Authenticates user"
+    },
+    {
+      "id": "consent",
+      "label": "User Consent",
+      "description": "Obtains consent if required"
+    },
+    {
+      "id": "code",
+      "label": "Authorization Code",
+      "description": "Issues temporary code"
+    },
+    {
+      "id": "redirect",
+      "label": "Redirect URI",
+      "description": "Returns code to client"
+    },
+    {
+      "id": "token-endpoint",
+      "label": "Token Endpoint",
+      "description": "Exchanges authorization code"
+    },
+    {
+      "id": "access-token",
+      "label": "Access Token",
+      "description": "Grants API access"
+    },
+    {
+      "id": "id-token",
+      "label": "ID Token",
+      "description": "Communicates authentication"
+    },
+    {
+      "id": "userinfo",
+      "label": "UserInfo Endpoint",
+      "description": "Returns user claims"
+    },
+    {
+      "id": "session",
+      "label": "Application Session",
+      "description": "Establishes signed-in session"
+    }
+  ],
+  "steps": [
+    {
+      "id": "start-login",
+      "title": "User starts sign-in",
+      "activeNode": "browser",
+      "explanation": "The user opens a client application and chooses to sign in through an external identity provider.",
+      "code": "GET /account/login HTTP/1.1\nHost: app.example.com",
+      "activeLines": [
+        1,
+        2
+      ],
+      "output": "User requests application sign-in",
+      "variables": [
+        {
+          "name": "Application",
+          "value": "Client Application",
+          "type": "client"
+        },
+        {
+          "name": "Authentication",
+          "value": "Not started",
+          "type": "state"
+        }
+      ],
+      "events": [
+        {
+          "label": "User starts sign-in",
+          "kind": "info"
+        }
+      ]
+    },
+    {
+      "id": "authorization-request",
+      "title": "Client creates authorization request",
+      "activeNode": "client",
+      "explanation": "The client creates an OpenID Connect authorization request using response_type=code, a registered redirect URI, scopes, state, nonce and a PKCE challenge.",
+      "code": "GET /authorize?\n  response_type=code&\n  client_id=web-client&\n  redirect_uri=https://app.example.com/callback&\n  scope=openid%20profile%20api.read&\n  state=random-state&\n  nonce=random-nonce&\n  code_challenge=challenge&\n  code_challenge_method=S256",
+      "activeLines": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9
+      ],
+      "output": "Authorization request prepared\nFlow: Authorization Code + PKCE",
+      "variables": [
+        {
+          "name": "ResponseType",
+          "value": "code",
+          "type": "string"
+        },
+        {
+          "name": "Scope",
+          "value": "openid profile api.read",
+          "type": "string"
+        },
+        {
+          "name": "PKCE",
+          "value": "S256",
+          "type": "string"
+        }
+      ],
+      "events": [
+        {
+          "label": "Authorization request created",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "authorization-server",
+      "title": "Authorization server receives request",
+      "activeNode": "authorization",
+      "explanation": "The identity provider validates the client registration, redirect URI, requested scopes and authorization parameters.",
+      "code": "// Authorization server validates\n// client_id\n// redirect_uri\n// response_type\n// requested scopes",
+      "activeLines": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "output": "Client registration checked\nRedirect URI accepted",
+      "variables": [
+        {
+          "name": "ClientId",
+          "value": "web-client",
+          "type": "string"
+        },
+        {
+          "name": "RedirectUriValid",
+          "value": "true",
+          "type": "bool"
+        }
+      ],
+      "events": [
+        {
+          "label": "Authorization request validated",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "user-login",
+      "title": "User authenticates with identity provider",
+      "activeNode": "login",
+      "explanation": "The authorization server presents its sign-in experience and verifies the user's identity.",
+      "code": "// Identity provider authenticates user\n// Credentials, MFA or passkeys\n// may be used according to policy.",
+      "activeLines": [
+        1,
+        2,
+        3
+      ],
+      "output": "User authentication succeeded",
+      "variables": [
+        {
+          "name": "IdentityVerified",
+          "value": "true",
+          "type": "bool"
+        },
+        {
+          "name": "IdentityProvider",
+          "value": "Example IdP",
+          "type": "string"
+        }
+      ],
+      "events": [
+        {
+          "label": "User authenticated",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "consent",
+      "title": "Authorization consent is evaluated",
+      "activeNode": "consent",
+      "explanation": "The authorization server evaluates whether consent is required for the requested scopes. Depending on the provider and existing grants, the user may be asked to approve access.",
+      "code": "// Evaluate requested scopes\n// Check existing grants\n// Request consent when required",
+      "activeLines": [
+        1,
+        2,
+        3
+      ],
+      "output": "Requested scopes evaluated\nConsent requirements satisfied",
+      "variables": [
+        {
+          "name": "RequestedScopes",
+          "value": "openid profile api.read",
+          "type": "string"
+        },
+        {
+          "name": "ConsentRequired",
+          "value": "Provider dependent",
+          "type": "state"
+        }
+      ],
+      "events": [
+        {
+          "label": "Authorization grant evaluated",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "authorization-code",
+      "title": "Authorization code is issued",
+      "activeNode": "code",
+      "explanation": "The authorization server issues a short-lived authorization code bound to the client and authorization request.",
+      "code": "HTTP/1.1 302 Found\nLocation: https://app.example.com/callback?\n  code=temporary-code&\n  state=random-state",
+      "activeLines": [
+        1,
+        2,
+        3,
+        4
+      ],
+      "output": "Temporary authorization code issued",
+      "variables": [
+        {
+          "name": "Code",
+          "value": "temporary-code",
+          "type": "authorization_code"
+        },
+        {
+          "name": "State",
+          "value": "random-state",
+          "type": "string"
+        }
+      ],
+      "events": [
+        {
+          "label": "Authorization code issued",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "redirect-client",
+      "title": "Browser redirects to client application",
+      "activeNode": "redirect",
+      "explanation": "The browser returns to the registered redirect URI with the authorization code and state parameter. The client verifies state to protect against request forgery.",
+      "code": "GET /callback?\n  code=temporary-code&\n  state=random-state HTTP/1.1",
+      "activeLines": [
+        1,
+        2,
+        3
+      ],
+      "output": "Callback received\nState validation succeeded",
+      "variables": [
+        {
+          "name": "AuthorizationCode",
+          "value": "temporary-code",
+          "type": "string"
+        },
+        {
+          "name": "StateValid",
+          "value": "true",
+          "type": "bool"
+        }
+      ],
+      "events": [
+        {
+          "label": "Authorization callback received",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "code-exchange",
+      "title": "Client exchanges authorization code",
+      "activeNode": "token-endpoint",
+      "explanation": "The client sends the authorization code, redirect URI and PKCE code verifier to the token endpoint. Confidential clients also authenticate using their configured client authentication method.",
+      "code": "POST /connect/token\nContent-Type: application/x-www-form-urlencoded\n\ngrant_type=authorization_code&\ncode=temporary-code&\nredirect_uri=https://app.example.com/callback&\nclient_id=web-client&\ncode_verifier=original-verifier",
+      "activeLines": [
+        1,
+        2,
+        4,
+        5,
+        6,
+        7
+      ],
+      "output": "Token exchange request submitted",
+      "variables": [
+        {
+          "name": "GrantType",
+          "value": "authorization_code",
+          "type": "string"
+        },
+        {
+          "name": "CodeVerifier",
+          "value": "Supplied",
+          "type": "PKCE"
+        }
+      ],
+      "events": [
+        {
+          "label": "Authorization code exchange started",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "access-token",
+      "title": "Access token is issued",
+      "activeNode": "access-token",
+      "explanation": "The token endpoint validates the authorization code, client requirements and PKCE verifier before issuing an access token for the requested resource.",
+      "code": "{\n  \"access_token\": \"access-token-value\",\n  \"token_type\": \"Bearer\",\n  \"expires_in\": 3600\n}",
+      "activeLines": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "output": "Access token issued\nToken type: Bearer",
+      "variables": [
+        {
+          "name": "TokenType",
+          "value": "Bearer",
+          "type": "string"
+        },
+        {
+          "name": "ExpiresIn",
+          "value": "3600 seconds",
+          "type": "int"
+        }
+      ],
+      "events": [
+        {
+          "label": "Access token issued",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "id-token",
+      "title": "OpenID Connect ID token is issued",
+      "activeNode": "id-token",
+      "explanation": "Because the request included the openid scope, the OpenID Connect provider issues an ID token containing authentication claims. The client validates its signature, issuer, audience, expiration and nonce.",
+      "code": "// Client validates ID token\n// Signature\n// Issuer and audience\n// Expiration\n// Nonce",
+      "activeLines": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "output": "ID token validated\nAuthentication claims available",
+      "variables": [
+        {
+          "name": "IssuerValid",
+          "value": "true",
+          "type": "bool"
+        },
+        {
+          "name": "AudienceValid",
+          "value": "true",
+          "type": "bool"
+        },
+        {
+          "name": "NonceValid",
+          "value": "true",
+          "type": "bool"
+        }
+      ],
+      "events": [
+        {
+          "label": "ID token validation succeeded",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "userinfo",
+      "title": "Client optionally requests UserInfo",
+      "activeNode": "userinfo",
+      "explanation": "When additional user claims are needed, the client can call the UserInfo endpoint using the access token. This is optional and separate from ID token validation.",
+      "code": "GET /connect/userinfo HTTP/1.1\nAuthorization: Bearer <access-token>",
+      "activeLines": [
+        1,
+        2
+      ],
+      "output": "UserInfo request authenticated\nAdditional claims returned",
+      "variables": [
+        {
+          "name": "AccessTokenPresent",
+          "value": "true",
+          "type": "bool"
+        },
+        {
+          "name": "UserInfo",
+          "value": "Available",
+          "type": "response"
+        }
+      ],
+      "events": [
+        {
+          "label": "UserInfo response received",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "application-session",
+      "title": "Client establishes application session",
+      "activeNode": "session",
+      "explanation": "The client application establishes its local sign-in session using the validated identity information. In a server-side web application, this commonly involves issuing an application authentication cookie.",
+      "code": "var principal = CreatePrincipal(validatedIdToken);\n\nawait HttpContext.SignInAsync(\n    CookieAuthenticationDefaults.AuthenticationScheme,\n    principal);",
+      "activeLines": [
+        1,
+        3,
+        4,
+        5
+      ],
+      "output": "Application session established\nUser signed in",
+      "variables": [
+        {
+          "name": "UserAuthenticated",
+          "value": "true",
+          "type": "bool"
+        },
+        {
+          "name": "Session",
+          "value": "Active",
+          "type": "state"
+        }
+      ],
+      "events": [
+        {
+          "label": "Application sign-in completed",
+          "kind": "success"
+        }
+      ]
+    }
+  ]
+}

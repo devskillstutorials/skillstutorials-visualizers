@@ -1,0 +1,240 @@
+{
+  "id": "mediator-pattern",
+  "category": "Architecture and Design Patterns",
+  "posterTheme": "theme-pink",
+  "badge": "INTERACTIVE",
+  "title": "Mediator Pattern",
+  "shortTitle": "Mediator Pattern",
+  "summary": "Trace how a sender dispatches a request through a mediator to a handler, reducing direct coupling between calling components.",
+  "nodes": [
+    {
+      "id": "controller",
+      "label": "Controller",
+      "description": "Creates request"
+    },
+    {
+      "id": "sender",
+      "label": "ISender",
+      "description": "Dispatches request"
+    },
+    {
+      "id": "mediator",
+      "label": "Mediator",
+      "description": "Finds request handler"
+    },
+    {
+      "id": "pipeline",
+      "label": "Pipeline Behaviors",
+      "description": "Wrap cross-cutting concerns"
+    },
+    {
+      "id": "handler",
+      "label": "Request Handler",
+      "description": "Executes use case"
+    },
+    {
+      "id": "result",
+      "label": "Result",
+      "description": "Returns response"
+    }
+  ],
+  "steps": [
+    {
+      "id": "create-request",
+      "title": "Controller creates a request",
+      "activeNode": "controller",
+      "explanation": "The controller creates a request message describing the operation. It does not need a direct reference to the concrete handler.",
+      "code": "public sealed record GetOrderQuery(int Id)\n    : IRequest<OrderDto?>;",
+      "activeLines": [
+        1,
+        2
+      ],
+      "output": "Query object created",
+      "variables": [
+        {
+          "name": "Request",
+          "value": "GetOrderQuery",
+          "type": "message"
+        },
+        {
+          "name": "Id",
+          "value": "501",
+          "type": "int"
+        }
+      ],
+      "events": [
+        {
+          "label": "Controller creates a request",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "send-request",
+      "title": "Sender dispatches request",
+      "activeNode": "sender",
+      "explanation": "The caller sends the request through an abstraction such as ISender. The sender delegates dispatch to the mediator implementation.",
+      "code": "public async Task<IActionResult> Get(int id)\n{\n    var result = await _sender.Send(\n        new GetOrderQuery(id));\n    return result is null ? NotFound() : Ok(result);\n}",
+      "activeLines": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "output": "Request sent to mediator",
+      "variables": [
+        {
+          "name": "Sender",
+          "value": "ISender",
+          "type": "interface"
+        },
+        {
+          "name": "RequestId",
+          "value": "501",
+          "type": "int"
+        }
+      ],
+      "events": [
+        {
+          "label": "Sender dispatches request",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "resolve-handler",
+      "title": "Mediator resolves the matching handler",
+      "activeNode": "mediator",
+      "explanation": "The mediator identifies the handler registered for the request type. The caller remains decoupled from the handler implementation.",
+      "code": "public sealed class GetOrderHandler\n    : IRequestHandler<GetOrderQuery, OrderDto?>\n{\n    // Handler implementation\n}",
+      "activeLines": [
+        1,
+        2,
+        3,
+        4
+      ],
+      "output": "Matching handler selected",
+      "variables": [
+        {
+          "name": "RequestType",
+          "value": "GetOrderQuery",
+          "type": "type"
+        },
+        {
+          "name": "Handler",
+          "value": "GetOrderHandler",
+          "type": "type"
+        }
+      ],
+      "events": [
+        {
+          "label": "Mediator resolves the matching handler",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "pipeline",
+      "title": "Pipeline behaviors wrap handler execution",
+      "activeNode": "pipeline",
+      "explanation": "Pipeline behaviors can implement validation, logging, metrics or transaction boundaries around handler execution. Their ordering depends on registration and library behavior.",
+      "code": "public sealed class LoggingBehavior<TRequest, TResponse>\n    : IPipelineBehavior<TRequest, TResponse>\n    where TRequest : notnull\n{\n    public async Task<TResponse> Handle(\n        TRequest request,\n        RequestHandlerDelegate<TResponse> next,\n        CancellationToken ct)\n        => await next();\n}",
+      "activeLines": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9
+      ],
+      "output": "Pipeline behavior invoked",
+      "variables": [
+        {
+          "name": "Behavior",
+          "value": "LoggingBehavior",
+          "type": "pipeline"
+        },
+        {
+          "name": "Next",
+          "value": "Handler delegate",
+          "type": "callback"
+        }
+      ],
+      "events": [
+        {
+          "label": "Pipeline behaviors wrap handler execution",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "execute-handler",
+      "title": "Handler executes the use case",
+      "activeNode": "handler",
+      "explanation": "The handler contains the request-specific orchestration and calls the required application services or repositories.",
+      "code": "public async Task<OrderDto?> Handle(\n    GetOrderQuery request,\n    CancellationToken ct)\n{\n    var order = await _orders.GetById(request.Id, ct);\n    return order is null ? null : OrderDto.From(order);\n}",
+      "activeLines": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "output": "Order lookup completed",
+      "variables": [
+        {
+          "name": "OrderFound",
+          "value": "true",
+          "type": "bool"
+        },
+        {
+          "name": "Handler",
+          "value": "Completed",
+          "type": "state"
+        }
+      ],
+      "events": [
+        {
+          "label": "Handler executes the use case",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "return-response",
+      "title": "Mediator returns handler result",
+      "activeNode": "result",
+      "explanation": "The handler result travels back through the mediator and pipeline to the sender, which returns it to the HTTP caller.",
+      "code": "OrderDto? result = await _sender.Send(\n    new GetOrderQuery(501));\n\nreturn result is null ? NotFound() : Ok(result);",
+      "activeLines": [
+        1,
+        2,
+        4
+      ],
+      "output": "Result returned to controller",
+      "variables": [
+        {
+          "name": "ResultType",
+          "value": "OrderDto",
+          "type": "DTO"
+        },
+        {
+          "name": "StatusCode",
+          "value": "200",
+          "type": "HTTP"
+        }
+      ],
+      "events": [
+        {
+          "label": "Mediator returns handler result",
+          "kind": "success"
+        }
+      ]
+    }
+  ]
+}

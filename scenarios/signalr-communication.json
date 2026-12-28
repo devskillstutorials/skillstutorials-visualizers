@@ -1,0 +1,416 @@
+{
+  "id": "signalr-communication",
+  "category": "ASP.NET Core Real-Time",
+  "posterTheme": "theme-cyan",
+  "badge": "INTERACTIVE",
+  "title": "SignalR Real-Time Communication Flow",
+  "shortTitle": "SignalR Communication",
+  "summary": "Trace SignalR client connection, negotiation, transport selection, hub invocation, server-to-client messaging, groups and connection lifecycle.",
+  "nodes": [
+    {
+      "id": "client-a",
+      "label": "Client A",
+      "description": "Starts connection"
+    },
+    {
+      "id": "library",
+      "label": "SignalR Client",
+      "description": "Manages client connection"
+    },
+    {
+      "id": "connection",
+      "label": "Hub Connection",
+      "description": "Establishes connection"
+    },
+    {
+      "id": "server",
+      "label": "SignalR Server",
+      "description": "Accepts connection"
+    },
+    {
+      "id": "hub",
+      "label": "Hub Endpoint",
+      "description": "Routes hub requests"
+    },
+    {
+      "id": "method",
+      "label": "Hub Method",
+      "description": "Executes server logic"
+    },
+    {
+      "id": "manager",
+      "label": "Connection Manager",
+      "description": "Tracks connections"
+    },
+    {
+      "id": "group",
+      "label": "Client Group",
+      "description": "Targets group members"
+    },
+    {
+      "id": "client-b",
+      "label": "Client B",
+      "description": "Receives message"
+    },
+    {
+      "id": "message",
+      "label": "Server-to-Client Message",
+      "description": "Sends real-time data"
+    },
+    {
+      "id": "ui",
+      "label": "Client UI",
+      "description": "Updates interface"
+    }
+  ],
+  "steps": [
+    {
+      "id": "client-start",
+      "title": "Client initializes SignalR connection",
+      "activeNode": "client-a",
+      "explanation": "Client A prepares a SignalR connection to the configured hub endpoint.",
+      "code": "const connection = new signalR.HubConnectionBuilder()\n    .withUrl(\"/hubs/chat\")\n    .withAutomaticReconnect()\n    .build();",
+      "activeLines": [
+        1,
+        2,
+        3,
+        4
+      ],
+      "output": "SignalR connection configured",
+      "variables": [
+        {
+          "name": "HubUrl",
+          "value": "/hubs/chat",
+          "type": "string"
+        },
+        {
+          "name": "AutomaticReconnect",
+          "value": "Enabled",
+          "type": "bool"
+        }
+      ],
+      "events": [
+        {
+          "label": "Client connection configured",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "signalr-client",
+      "title": "SignalR client starts connection",
+      "activeNode": "library",
+      "explanation": "The SignalR client library starts the connection process and coordinates negotiation and transport setup.",
+      "code": "await connection.start();\nconsole.log(\"Connected to SignalR hub\");",
+      "activeLines": [
+        1,
+        2
+      ],
+      "output": "Connection startup initiated",
+      "variables": [
+        {
+          "name": "ConnectionState",
+          "value": "Connecting",
+          "type": "HubConnectionState"
+        }
+      ],
+      "events": [
+        {
+          "label": "SignalR connection started",
+          "kind": "info"
+        }
+      ]
+    },
+    {
+      "id": "hub-connection",
+      "title": "Hub connection is established",
+      "activeNode": "connection",
+      "explanation": "When negotiation is used, the client and server determine the available transport. A connection is then established using WebSockets, Server-Sent Events or Long Polling as supported.",
+      "code": "app.MapHub<ChatHub>(\"/hubs/chat\");\n\n// Client establishes negotiated transport\n// or uses configured transport options.",
+      "activeLines": [
+        1,
+        3,
+        4
+      ],
+      "output": "Hub connection established\nTransport: WebSockets",
+      "variables": [
+        {
+          "name": "Transport",
+          "value": "WebSockets",
+          "type": "string"
+        },
+        {
+          "name": "ConnectionState",
+          "value": "Connected",
+          "type": "HubConnectionState"
+        }
+      ],
+      "events": [
+        {
+          "label": "Transport connection established",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "signalr-server",
+      "title": "SignalR server accepts connection",
+      "activeNode": "server",
+      "explanation": "The ASP.NET Core SignalR server accepts the client connection and manages its connection lifecycle.",
+      "code": "public class ChatHub : Hub\n{\n    public override async Task OnConnectedAsync()\n    {\n        await base.OnConnectedAsync();\n    }\n}",
+      "activeLines": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "output": "Client connected to SignalR server",
+      "variables": [
+        {
+          "name": "ConnectionId",
+          "value": "connection-101",
+          "type": "string"
+        },
+        {
+          "name": "Connected",
+          "value": "true",
+          "type": "bool"
+        }
+      ],
+      "events": [
+        {
+          "label": "Server accepted client connection",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "hub-endpoint",
+      "title": "Hub endpoint receives client invocation",
+      "activeNode": "hub",
+      "explanation": "The client invokes a method on the mapped hub endpoint. SignalR dispatches the invocation to the corresponding hub method.",
+      "code": "await connection.invoke(\n    \"SendMessage\",\n    \"admin\",\n    \"Hello everyone!\");",
+      "activeLines": [
+        1,
+        2,
+        3,
+        4
+      ],
+      "output": "Hub invocation received\nMethod: SendMessage",
+      "variables": [
+        {
+          "name": "Method",
+          "value": "SendMessage",
+          "type": "string"
+        },
+        {
+          "name": "Sender",
+          "value": "admin",
+          "type": "string"
+        }
+      ],
+      "events": [
+        {
+          "label": "Hub method invocation received",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "hub-method",
+      "title": "Hub method executes",
+      "activeNode": "method",
+      "explanation": "The hub method receives the supplied arguments and uses the Clients API to send a message to the intended recipients.",
+      "code": "public async Task SendMessage(\n    string user,\n    string message)\n{\n    await Clients.All.SendAsync(\n        \"ReceiveMessage\", user, message);\n}",
+      "activeLines": [
+        1,
+        2,
+        3,
+        5,
+        6
+      ],
+      "output": "SendMessage executed\nBroadcast initiated",
+      "variables": [
+        {
+          "name": "User",
+          "value": "admin",
+          "type": "string"
+        },
+        {
+          "name": "Message",
+          "value": "Hello everyone!",
+          "type": "string"
+        }
+      ],
+      "events": [
+        {
+          "label": "Hub method completed",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "connection-manager",
+      "title": "SignalR identifies target connections",
+      "activeNode": "manager",
+      "explanation": "SignalR uses its connection management infrastructure to route outgoing messages to the selected connected clients.",
+      "code": "// SignalR maintains connection state\n// and resolves recipients for Clients.All,\n// Clients.Caller or Clients.Client(id).",
+      "activeLines": [
+        1,
+        2,
+        3
+      ],
+      "output": "Connected recipients identified",
+      "variables": [
+        {
+          "name": "ConnectedClients",
+          "value": "2",
+          "type": "int"
+        },
+        {
+          "name": "Target",
+          "value": "All",
+          "type": "string"
+        }
+      ],
+      "events": [
+        {
+          "label": "Message recipients resolved",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "client-group",
+      "title": "Group messaging targets group members",
+      "activeNode": "group",
+      "explanation": "SignalR groups provide a way to target a subset of connections. A hub can add a connection to a group and send messages to that group.",
+      "code": "await Groups.AddToGroupAsync(\n    Context.ConnectionId,\n    \"developers\");\n\nawait Clients.Group(\"developers\")\n    .SendAsync(\"ReceiveMessage\", message);",
+      "activeLines": [
+        1,
+        2,
+        3,
+        5,
+        6
+      ],
+      "output": "Connection joined developers group\nGroup message prepared",
+      "variables": [
+        {
+          "name": "GroupName",
+          "value": "developers",
+          "type": "string"
+        },
+        {
+          "name": "GroupMembers",
+          "value": "2",
+          "type": "int"
+        }
+      ],
+      "events": [
+        {
+          "label": "Group membership applied",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "client-b",
+      "title": "Client B receives server message",
+      "activeNode": "client-b",
+      "explanation": "Client B receives the event sent by the server because it is a connected recipient or member of the targeted group.",
+      "code": "connection.on(\"ReceiveMessage\", (user, message) => {\n    console.log(user, message);\n});",
+      "activeLines": [
+        1,
+        2,
+        3
+      ],
+      "output": "ReceiveMessage event received\nHello everyone!",
+      "variables": [
+        {
+          "name": "Sender",
+          "value": "admin",
+          "type": "string"
+        },
+        {
+          "name": "Message",
+          "value": "Hello everyone!",
+          "type": "string"
+        }
+      ],
+      "events": [
+        {
+          "label": "Client B receives message",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "server-message",
+      "title": "Server-to-client message is delivered",
+      "activeNode": "message",
+      "explanation": "SignalR transports the server-generated invocation to the selected client connection or group members.",
+      "code": "await Clients.Group(\"developers\")\n    .SendAsync(\n        \"ReceiveMessage\",\n        \"admin\",\n        \"Hello everyone!\");",
+      "activeLines": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "output": "SignalR message delivered",
+      "variables": [
+        {
+          "name": "EventName",
+          "value": "ReceiveMessage",
+          "type": "string"
+        },
+        {
+          "name": "Delivery",
+          "value": "Connected recipients",
+          "type": "state"
+        }
+      ],
+      "events": [
+        {
+          "label": "Server message delivered",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "ui-update",
+      "title": "Client interface updates",
+      "activeNode": "ui",
+      "explanation": "The client event handler receives the message and updates the user interface with the new real-time content.",
+      "code": "connection.on(\"ReceiveMessage\", (user, message) => {\n    const item = document.createElement(\"li\");\n    item.textContent = `${user}: ${message}`;\n    document.querySelector(\"#messages\")\n        .appendChild(item);\n});",
+      "activeLines": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "output": "New message displayed\nadmin: Hello everyone!",
+      "variables": [
+        {
+          "name": "UIUpdated",
+          "value": "true",
+          "type": "bool"
+        },
+        {
+          "name": "MessageCount",
+          "value": "1",
+          "type": "int"
+        }
+      ],
+      "events": [
+        {
+          "label": "Real-time UI updated",
+          "kind": "success"
+        }
+      ]
+    }
+  ]
+}

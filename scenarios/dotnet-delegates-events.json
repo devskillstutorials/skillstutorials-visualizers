@@ -1,0 +1,228 @@
+{
+  "id": "dotnet-delegates-events",
+  "category": "C# and .NET Internals",
+  "posterTheme": "theme-pink",
+  "badge": "INTERACTIVE",
+  "title": "Delegates and Events",
+  "shortTitle": "Delegates & Events",
+  "summary": "Visualize delegate signatures, method references, invocation lists and publisher-subscriber notifications.",
+  "nodes": [
+    {
+      "id": "type",
+      "label": "Delegate Type",
+      "description": "Defines method signature"
+    },
+    {
+      "id": "method",
+      "label": "Target Method",
+      "description": "Matches the signature"
+    },
+    {
+      "id": "instance",
+      "label": "Delegate Instance",
+      "description": "References method target"
+    },
+    {
+      "id": "list",
+      "label": "Invocation List",
+      "description": "Contains registered methods"
+    },
+    {
+      "id": "publisher",
+      "label": "Publisher",
+      "description": "Raises an event"
+    },
+    {
+      "id": "subscriber",
+      "label": "Subscriber",
+      "description": "Handles notification"
+    }
+  ],
+  "steps": [
+    {
+      "id": "declare",
+      "title": "Delegate type defines a method signature",
+      "activeNode": "type",
+      "explanation": "A delegate is a type-safe reference to one or more methods with compatible parameter and return types.",
+      "code": "public delegate void Notify(string message);",
+      "activeLines": [
+        1
+      ],
+      "output": "Notify delegate type declared",
+      "variables": [
+        {
+          "name": "Delegate",
+          "value": "Notify",
+          "type": "delegate type"
+        },
+        {
+          "name": "Signature",
+          "value": "void(string)",
+          "type": "method signature"
+        }
+      ],
+      "events": [
+        {
+          "label": "Delegate type declared",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "method",
+      "title": "Compatible target method is defined",
+      "activeNode": "method",
+      "explanation": "The target method must match the delegate signature. Delegates can reference static methods or instance methods.",
+      "code": "static void ShowMessage(string message)\n{\n    Console.WriteLine(message);\n}",
+      "activeLines": [
+        1,
+        2,
+        3
+      ],
+      "output": "ShowMessage matches Notify",
+      "variables": [
+        {
+          "name": "Method",
+          "value": "ShowMessage",
+          "type": "static method"
+        },
+        {
+          "name": "Compatible",
+          "value": "true",
+          "type": "bool"
+        }
+      ],
+      "events": [
+        {
+          "label": "Compatible method identified",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "bind",
+      "title": "Delegate instance references the method",
+      "activeNode": "instance",
+      "explanation": "A delegate instance stores method and target information. Invoking it calls the referenced method through the delegate abstraction.",
+      "code": "Notify notify = ShowMessage;\nnotify(\"Hello from delegate\");",
+      "activeLines": [
+        1,
+        2
+      ],
+      "output": "Hello from delegate",
+      "variables": [
+        {
+          "name": "notify",
+          "value": "ShowMessage",
+          "type": "Notify"
+        },
+        {
+          "name": "Argument",
+          "value": "Hello from delegate",
+          "type": "string"
+        }
+      ],
+      "events": [
+        {
+          "label": "Delegate invoked",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "multicast",
+      "title": "Multicast delegate combines methods",
+      "activeNode": "list",
+      "explanation": "Delegates can be combined into an invocation list. When invoked, methods are called in list order; multicast return-value behavior requires care, so void delegates are common for notifications.",
+      "code": "Notify notify = ShowMessage;\nnotify += LogMessage;\nnotify(\"Order placed\");",
+      "activeLines": [
+        1,
+        2,
+        3
+      ],
+      "output": "ShowMessage: Order placed\nLogMessage: Order placed",
+      "variables": [
+        {
+          "name": "InvocationCount",
+          "value": "2",
+          "type": "int"
+        },
+        {
+          "name": "Methods",
+          "value": "ShowMessage, LogMessage",
+          "type": "invocation list"
+        }
+      ],
+      "events": [
+        {
+          "label": "Invocation list combined",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "subscribe",
+      "title": "Subscriber registers an event handler",
+      "activeNode": "subscriber",
+      "explanation": "An event provides controlled subscription to a delegate-backed notification. Consumers subscribe with += and unsubscribe with -=; they cannot raise another type's event directly.",
+      "code": "publisher.OrderPlaced += HandleOrder;\n\nstatic void HandleOrder(object? sender, EventArgs e)\n{\n    Console.WriteLine(\"Order received\");\n}",
+      "activeLines": [
+        1,
+        3,
+        4,
+        5
+      ],
+      "output": "HandleOrder subscribed",
+      "variables": [
+        {
+          "name": "Event",
+          "value": "OrderPlaced",
+          "type": "event"
+        },
+        {
+          "name": "SubscriberCount",
+          "value": "1",
+          "type": "illustrative count"
+        }
+      ],
+      "events": [
+        {
+          "label": "Subscriber registered",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "raise",
+      "title": "Publisher raises the event",
+      "activeNode": "publisher",
+      "explanation": "The publisher invokes its event, often with the null-conditional invocation pattern. Handlers run synchronously unless the publisher explicitly dispatches work elsewhere.",
+      "code": "public event EventHandler? OrderPlaced;\n\nprotected virtual void OnOrderPlaced()\n{\n    OrderPlaced?.Invoke(this, EventArgs.Empty);\n}",
+      "activeLines": [
+        1,
+        3,
+        4,
+        5
+      ],
+      "output": "Registered handlers notified",
+      "variables": [
+        {
+          "name": "EventRaised",
+          "value": "true",
+          "type": "bool"
+        },
+        {
+          "name": "Handler",
+          "value": "HandleOrder",
+          "type": "method"
+        }
+      ],
+      "events": [
+        {
+          "label": "Event notification delivered",
+          "kind": "success"
+        }
+      ]
+    }
+  ]
+}

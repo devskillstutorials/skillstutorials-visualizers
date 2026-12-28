@@ -1,0 +1,196 @@
+{
+  "id": "ai-human-in-the-loop",
+  "category": "AI Lifecycle (Generic)",
+  "posterTheme": "theme-purple",
+  "badge": "INTERACTIVE",
+  "title": "Human-in-the-Loop (HITL) Workflow",
+  "shortTitle": "Human-in-the-Loop",
+  "summary": "Route high-risk actions, low-confidence outputs, and ambiguous edge cases to human reviewers with clear context, approval gates, and audit logging.",
+  "nodes": [
+    {
+      "id": "draft",
+      "label": "AI Proposal",
+      "description": "Generates answer, plan, or proposed action"
+    },
+    {
+      "id": "risk-check",
+      "label": "Confidence & Risk Gate",
+      "description": "Evaluates impact, reversibility, and certainty"
+    },
+    {
+      "id": "queue",
+      "label": "Review Queue",
+      "description": "Packages context and action diff for reviewer"
+    },
+    {
+      "id": "decision",
+      "label": "Human Decision",
+      "description": "Approves, edits, or rejects the proposal"
+    },
+    {
+      "id": "execute",
+      "label": "Controlled Execution",
+      "description": "Applies approved action with audit trail"
+    }
+  ],
+  "steps": [
+    {
+      "id": "hitl-draft",
+      "title": "AI produces a candidate output or action plan",
+      "activeNode": "draft",
+      "explanation": "The model or agent drafts a response or proposes a concrete operation—such as issuing a refund, modifying a record, or sending an external message.",
+      "code": "proposal = {\n  \"action\": \"refund_invoice\",\n  \"invoice_id\": \"INV-9042\",\n  \"amount\": 125.00,\n  \"confidence\": 0.68\n}",
+      "activeLines": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "output": "Proposal generated: refund_invoice INV-9042 ($125.00)",
+      "variables": [
+        {
+          "name": "Action",
+          "value": "refund_invoice",
+          "type": "string"
+        },
+        {
+          "name": "Confidence",
+          "value": "0.68",
+          "type": "float"
+        }
+      ],
+      "events": [
+        {
+          "label": "Candidate proposal created",
+          "kind": "info"
+        }
+      ]
+    },
+    {
+      "id": "hitl-risk",
+      "title": "Evaluate risk tier and confidence threshold",
+      "activeNode": "risk-check",
+      "explanation": "Low-risk read tasks may run automatically, while financial writes, external communications, or low-confidence cases require human sign-off.",
+      "code": "requires_approval = (\n  proposal.amount > 50.00 or\n  proposal.confidence < 0.85\n)",
+      "activeLines": [
+        1,
+        2,
+        3
+      ],
+      "output": "Approval gate triggered (confidence 0.68 < 0.85)",
+      "variables": [
+        {
+          "name": "RequiresApproval",
+          "value": "true",
+          "type": "bool"
+        },
+        {
+          "name": "Threshold",
+          "value": "0.85",
+          "type": "float"
+        }
+      ],
+      "events": [
+        {
+          "label": "Human review gate triggered",
+          "kind": "warning"
+        }
+      ]
+    },
+    {
+      "id": "hitl-queue",
+      "title": "Send structured context to the review queue",
+      "activeNode": "queue",
+      "explanation": "Give the reviewer the evidence, proposed payload, and reasoning summary so they can decide quickly without hunting through raw logs.",
+      "code": "review_queue.enqueue(\n  item=proposal,\n  evidence=[\"order_status: delivered\", \"ticket_412\"],\n  sla_minutes=30\n)",
+      "activeLines": [
+        1,
+        2,
+        3,
+        4
+      ],
+      "output": "Queued item for human reviewer (SLA: 30m)",
+      "variables": [
+        {
+          "name": "QueueStatus",
+          "value": "PendingReview",
+          "type": "state"
+        },
+        {
+          "name": "SlaMinutes",
+          "value": "30",
+          "type": "int"
+        }
+      ],
+      "events": [
+        {
+          "label": "Item packaged for reviewer",
+          "kind": "info"
+        }
+      ]
+    },
+    {
+      "id": "hitl-decision",
+      "title": "Reviewer approves, edits, or rejects",
+      "activeNode": "decision",
+      "explanation": "The human operator verifies business policy, optionally adjusts parameters, and records an explicit decision.",
+      "code": "decision = reviewer.submit(\n  status=\"APPROVED_WITH_EDIT\",\n  approved_amount=100.00,\n  reviewer_id=\"op_19\"\n)",
+      "activeLines": [
+        1,
+        2,
+        3,
+        4
+      ],
+      "output": "Approved by op_19 with adjusted amount: $100.00",
+      "variables": [
+        {
+          "name": "DecisionStatus",
+          "value": "APPROVED_WITH_EDIT",
+          "type": "string"
+        },
+        {
+          "name": "ReviewerId",
+          "value": "op_19",
+          "type": "string"
+        }
+      ],
+      "events": [
+        {
+          "label": "Human decision recorded",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "hitl-exec",
+      "title": "Execute approved payload and log audit record",
+      "activeNode": "execute",
+      "explanation": "Only execute the final human-verified payload, and record who approved what and when for compliance and debugging.",
+      "code": "execute_refund(invoice_id=\"INV-9042\", amount=decision.approved_amount)\nwrite_audit_log(proposal.invoice_id, decision)",
+      "activeLines": [
+        1,
+        2
+      ],
+      "output": "Refund of $100.00 executed and audit log written",
+      "variables": [
+        {
+          "name": "FinalAmount",
+          "value": "100.00",
+          "type": "decimal"
+        },
+        {
+          "name": "AuditLogged",
+          "value": "true",
+          "type": "bool"
+        }
+      ],
+      "events": [
+        {
+          "label": "Approved action completed",
+          "kind": "success"
+        }
+      ]
+    }
+  ]
+}

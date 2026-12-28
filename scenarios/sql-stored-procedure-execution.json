@@ -1,0 +1,396 @@
+{
+  "id": "sql-stored-procedure-execution",
+  "category": "SQL Server",
+  "posterTheme": "theme-emerald",
+  "badge": "INTERACTIVE",
+  "title": "Stored Procedure Execution",
+  "shortTitle": "Stored Procedures",
+  "summary": "Follow how SQL Server creates, compiles, executes, and returns results from a stored procedure, including parameters, plan caching, output parameters, and error handling.",
+  "nodes": [
+    {
+      "id": "client",
+      "label": "Application Client",
+      "description": "Calls a stored procedure with supplied parameters."
+    },
+    {
+      "id": "procedure",
+      "label": "Stored Procedure",
+      "description": "Defines reusable T-SQL logic."
+    },
+    {
+      "id": "parameters",
+      "label": "Parameters",
+      "description": "Pass input and output values."
+    },
+    {
+      "id": "compile",
+      "label": "Compilation",
+      "description": "SQL Server compiles statements when required."
+    },
+    {
+      "id": "plan-cache",
+      "label": "Plan Cache",
+      "description": "Stores reusable execution plans when eligible."
+    },
+    {
+      "id": "execution",
+      "label": "Procedure Execution",
+      "description": "Runs the procedure statements."
+    },
+    {
+      "id": "database",
+      "label": "Database Operations",
+      "description": "Reads and modifies underlying tables."
+    },
+    {
+      "id": "output",
+      "label": "Output Parameters",
+      "description": "Returns values through output parameters and result sets."
+    },
+    {
+      "id": "client-result",
+      "label": "Client Result",
+      "description": "Receives the procedure response."
+    }
+  ],
+  "steps": [
+    {
+      "id": "client-call",
+      "title": "Application Calls a Stored Procedure",
+      "activeNode": "client",
+      "explanation": "An application can execute a stored procedure using a command configured with CommandType.StoredProcedure. Parameters should be supplied separately rather than concatenated into SQL text.",
+      "code": "EXEC dbo.GetProductById\n              @ProductId = 101;",
+      "activeLines": [
+        1,
+        2
+      ],
+      "output": "Stored procedure call submitted\nProcedure: dbo.GetProductById",
+      "variables": [
+        {
+          "name": "procedureName",
+          "value": "dbo.GetProductById",
+          "type": "string"
+        },
+        {
+          "name": "ProductId",
+          "value": "101",
+          "type": "int"
+        }
+      ],
+      "events": [
+        {
+          "label": "Procedure call submitted",
+          "kind": "success"
+        },
+        {
+          "label": "SQL Server received execution request",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "define-procedure",
+      "title": "Define the Stored Procedure",
+      "activeNode": "procedure",
+      "explanation": "A stored procedure is a named database object containing T-SQL statements. It can encapsulate queries, data modifications, control flow, and error handling.",
+      "code": "CREATE OR ALTER PROCEDURE dbo.GetProductById\n              @ProductId INT\n          AS\n          BEGIN\n              SET NOCOUNT ON;\n\n              SELECT ProductId, ProductName, Price\n              FROM dbo.Products\n              WHERE ProductId = @ProductId;\n          END;",
+      "activeLines": [
+        1,
+        2,
+        3,
+        4,
+        8,
+        9,
+        10
+      ],
+      "output": "Procedure definition created\nObject: dbo.GetProductById",
+      "variables": [
+        {
+          "name": "procedure",
+          "value": "dbo.GetProductById",
+          "type": "Stored Procedure"
+        },
+        {
+          "name": "inputParameter",
+          "value": "@ProductId",
+          "type": "int"
+        }
+      ],
+      "events": [
+        {
+          "label": "Procedure definition processed",
+          "kind": "success"
+        },
+        {
+          "label": "Database object available",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "bind-parameters",
+      "title": "Bind Input Parameters",
+      "activeNode": "parameters",
+      "explanation": "SQL Server receives the parameter values and binds them to the procedure's declared parameters. Strongly typed parameters help ensure correct data types and avoid unsafe string concatenation.",
+      "code": "EXEC dbo.GetProductById\n              @ProductId = 101;\n\n          // Procedure parameter:\n          // @ProductId INT",
+      "activeLines": [
+        1,
+        2,
+        4,
+        5
+      ],
+      "output": "Parameter bound\n@ProductId = 101",
+      "variables": [
+        {
+          "name": "@ProductId",
+          "value": "101",
+          "type": "INT"
+        },
+        {
+          "name": "parameterStatus",
+          "value": "Bound",
+          "type": "string"
+        }
+      ],
+      "events": [
+        {
+          "label": "Input parameter received",
+          "kind": "success"
+        },
+        {
+          "label": "Parameter type validated",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "compile-procedure",
+      "title": "Compile Statements When Required",
+      "activeNode": "compile",
+      "explanation": "SQL Server compiles statements and produces execution plans when needed. Stored procedures can benefit from plan reuse, but plan compilation and recompilation behavior depends on the statements, schema changes, settings, and other conditions.",
+      "code": "CREATE OR ALTER PROCEDURE dbo.GetProductById\n              @ProductId INT\n          AS\n          BEGIN\n              SELECT ProductId, ProductName, Price\n              FROM dbo.Products\n              WHERE ProductId = @ProductId;\n          END;",
+      "activeLines": [
+        1,
+        2,
+        3,
+        5,
+        6,
+        7
+      ],
+      "output": "Statement compilation evaluated\nExecution plan prepared if required",
+      "variables": [
+        {
+          "name": "compilation",
+          "value": "When required",
+          "type": "string"
+        },
+        {
+          "name": "parameter",
+          "value": "101",
+          "type": "int"
+        }
+      ],
+      "events": [
+        {
+          "label": "Compilation requirements checked",
+          "kind": "success"
+        },
+        {
+          "label": "Plan preparation completed",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "plan-cache",
+      "title": "Reuse an Eligible Cached Plan",
+      "activeNode": "plan-cache",
+      "explanation": "SQL Server can cache execution plans and reuse them for later executions when the statement and execution context permit. Parameter values can influence plan quality, which is why parameter-sensitive workloads require careful analysis.",
+      "code": "EXEC dbo.GetProductById\n              @ProductId = 101;\n\n          EXEC dbo.GetProductById\n              @ProductId = 102;\n\n          // Plan reuse may occur",
+      "activeLines": [
+        1,
+        2,
+        4,
+        5,
+        7
+      ],
+      "output": "Plan cache checked\nEligible cached plan may be reused",
+      "variables": [
+        {
+          "name": "planCache",
+          "value": "Checked",
+          "type": "string"
+        },
+        {
+          "name": "planReuse",
+          "value": "Possible",
+          "type": "string"
+        }
+      ],
+      "events": [
+        {
+          "label": "Plan cache consulted",
+          "kind": "success"
+        },
+        {
+          "label": "Plan reuse evaluated",
+          "kind": "info"
+        }
+      ]
+    },
+    {
+      "id": "execute-procedure",
+      "title": "Execute Procedure Statements",
+      "activeNode": "execution",
+      "explanation": "SQL Server executes the statements inside the procedure using the selected plans. The procedure can perform multiple operations and return one or more result sets.",
+      "code": "BEGIN\n              SET NOCOUNT ON;\n\n              SELECT ProductId, ProductName, Price\n              FROM dbo.Products\n              WHERE ProductId = @ProductId;\n          END;",
+      "activeLines": [
+        1,
+        2,
+        4,
+        5,
+        6,
+        7
+      ],
+      "output": "Procedure statements executing\nSELECT statement completed",
+      "variables": [
+        {
+          "name": "procedureState",
+          "value": "Executing",
+          "type": "string"
+        },
+        {
+          "name": "statement",
+          "value": "SELECT",
+          "type": "string"
+        }
+      ],
+      "events": [
+        {
+          "label": "Procedure execution started",
+          "kind": "success"
+        },
+        {
+          "label": "Statement executed",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "database-access",
+      "title": "Access the Underlying Tables",
+      "activeNode": "database",
+      "explanation": "The procedure's statements access database tables and indexes through the SQL Server execution engine. The chosen access methods depend on the execution plan and available database structures.",
+      "code": "SELECT ProductId, ProductName, Price\n          FROM dbo.Products\n          WHERE ProductId = @ProductId;\n\n          // Possible access:\n          // Clustered Index Seek",
+      "activeLines": [
+        1,
+        2,
+        3,
+        5,
+        6
+      ],
+      "output": "Products table accessed\nProductId 101 located",
+      "variables": [
+        {
+          "name": "table",
+          "value": "dbo.Products",
+          "type": "Table"
+        },
+        {
+          "name": "accessMethod",
+          "value": "Plan dependent",
+          "type": "string"
+        },
+        {
+          "name": "rowsFound",
+          "value": "1",
+          "type": "int"
+        }
+      ],
+      "events": [
+        {
+          "label": "Database access completed",
+          "kind": "success"
+        },
+        {
+          "label": "Matching product retrieved",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "output-values",
+      "title": "Return Result Sets and Output Parameters",
+      "activeNode": "output",
+      "explanation": "A stored procedure can return result sets, output parameter values, and an integer return status. These are distinct mechanisms and can be used together.",
+      "code": "CREATE OR ALTER PROCEDURE dbo.GetProductCount\n              @TotalCount INT OUTPUT\n          AS\n          BEGIN\n              SELECT @TotalCount = COUNT(*)\n              FROM dbo.Products;\n\n              SELECT ProductId, ProductName\n              FROM dbo.Products;\n          END;",
+      "activeLines": [
+        1,
+        2,
+        3,
+        5,
+        6,
+        8,
+        9
+      ],
+      "output": "Result set: Product records\nOutput parameter: @TotalCount = 120",
+      "variables": [
+        {
+          "name": "@TotalCount",
+          "value": "120",
+          "type": "INT OUTPUT"
+        },
+        {
+          "name": "resultSet",
+          "value": "Product records",
+          "type": "Data"
+        }
+      ],
+      "events": [
+        {
+          "label": "Result set generated",
+          "kind": "success"
+        },
+        {
+          "label": "Output parameter assigned",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "client-result",
+      "title": "Application Receives Procedure Results",
+      "activeNode": "client-result",
+      "explanation": "The application reads the returned result set and output parameters. It should also handle SQL errors and the procedure's return status according to the application's database access strategy.",
+      "code": "DECLARE @Count INT;\n\n          EXEC dbo.GetProductCount\n              @TotalCount = @Count OUTPUT;\n\n          SELECT @Count AS TotalProducts;",
+      "activeLines": [
+        1,
+        3,
+        4
+      ],
+      "output": "Stored procedure completed\nTotalProducts: 120\nResult returned to application",
+      "variables": [
+        {
+          "name": "totalProducts",
+          "value": "120",
+          "type": "int"
+        },
+        {
+          "name": "procedureStatus",
+          "value": "Completed",
+          "type": "string"
+        }
+      ],
+      "events": [
+        {
+          "label": "Output received",
+          "kind": "success"
+        },
+        {
+          "label": "Stored procedure flow completed",
+          "kind": "success"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,231 @@
+{
+  "id": "unit-of-work",
+  "category": "Architecture and Design Patterns",
+  "posterTheme": "theme-orange",
+  "badge": "INTERACTIVE",
+  "title": "Unit of Work",
+  "shortTitle": "Unit of Work",
+  "summary": "Coordinate multiple changes as one business transaction and commit them together through a unit-of-work boundary.",
+  "nodes": [
+    {
+      "id": "use-case",
+      "label": "Application Use Case",
+      "description": "Coordinates changes"
+    },
+    {
+      "id": "repository-a",
+      "label": "Order Repository",
+      "description": "Stages order change"
+    },
+    {
+      "id": "repository-b",
+      "label": "Inventory Repository",
+      "description": "Stages stock change"
+    },
+    {
+      "id": "unit",
+      "label": "Unit of Work",
+      "description": "Coordinates commit"
+    },
+    {
+      "id": "transaction",
+      "label": "Database Transaction",
+      "description": "Commits or rolls back"
+    },
+    {
+      "id": "database",
+      "label": "Database",
+      "description": "Persists consistent state"
+    }
+  ],
+  "steps": [
+    {
+      "id": "start-use-case",
+      "title": "Use case begins a business operation",
+      "activeNode": "use-case",
+      "explanation": "A business operation may update more than one aggregate or table. The application coordinates the required changes as one logical operation.",
+      "code": "public async Task PlaceOrder(PlaceOrderCommand command)\n{\n    // Load order and inventory state\n}",
+      "activeLines": [
+        1,
+        2,
+        3
+      ],
+      "output": "Place-order use case started",
+      "variables": [
+        {
+          "name": "OrderId",
+          "value": "501",
+          "type": "int"
+        },
+        {
+          "name": "Operation",
+          "value": "Place order",
+          "type": "use case"
+        }
+      ],
+      "events": [
+        {
+          "label": "Use case begins a business operation",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "stage-order",
+      "title": "Order repository stages an order change",
+      "activeNode": "repository-a",
+      "explanation": "The order repository tracks or stages the order update. In an EF Core implementation, changes are typically accumulated in the DbContext change tracker.",
+      "code": "order.Confirm();\n_orders.Update(order);\n// Changes are staged; not yet committed.",
+      "activeLines": [
+        1,
+        2,
+        3
+      ],
+      "output": "Order update staged",
+      "variables": [
+        {
+          "name": "OrderStatus",
+          "value": "Confirmed",
+          "type": "enum"
+        },
+        {
+          "name": "Persisted",
+          "value": "false",
+          "type": "bool"
+        }
+      ],
+      "events": [
+        {
+          "label": "Order repository stages an order change",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "stage-inventory",
+      "title": "Inventory repository stages stock change",
+      "activeNode": "repository-b",
+      "explanation": "The inventory repository stages the stock decrement. Both repositories can share the same unit-of-work context so the changes participate in one save operation.",
+      "code": "inventory.Reserve(quantity);\n_inventory.Update(inventory);\n// Inventory update is staged too.",
+      "activeLines": [
+        1,
+        2,
+        3
+      ],
+      "output": "Inventory update staged",
+      "variables": [
+        {
+          "name": "ReservedQuantity",
+          "value": "2",
+          "type": "int"
+        },
+        {
+          "name": "Persisted",
+          "value": "false",
+          "type": "bool"
+        }
+      ],
+      "events": [
+        {
+          "label": "Inventory repository stages stock change",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "coordinate",
+      "title": "Unit of Work coordinates persistence",
+      "activeNode": "unit",
+      "explanation": "The unit of work provides a commit boundary for related changes. In EF Core, a single DbContext commonly acts as the unit of work through SaveChanges or SaveChangesAsync.",
+      "code": "public interface IUnitOfWork\n{\n    Task<int> SaveChangesAsync(\n        CancellationToken cancellationToken = default);\n}",
+      "activeLines": [
+        1,
+        2,
+        3,
+        4
+      ],
+      "output": "Commit requested",
+      "variables": [
+        {
+          "name": "PendingChanges",
+          "value": "2",
+          "type": "illustrative count"
+        },
+        {
+          "name": "CommitBoundary",
+          "value": "SaveChangesAsync",
+          "type": "operation"
+        }
+      ],
+      "events": [
+        {
+          "label": "Unit of Work coordinates persistence",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "transaction",
+      "title": "Database transaction commits changes",
+      "activeNode": "transaction",
+      "explanation": "For a relational provider, EF Core normally applies a single SaveChanges operation transactionally when supported. Explicit transactions are available when multiple saves or operations must share a transaction.",
+      "code": "await using var transaction =\n    await _db.Database.BeginTransactionAsync(ct);\n\nawait _db.SaveChangesAsync(ct);\nawait transaction.CommitAsync(ct);",
+      "activeLines": [
+        1,
+        2,
+        4,
+        5
+      ],
+      "output": "Transaction committed",
+      "variables": [
+        {
+          "name": "TransactionState",
+          "value": "Committed",
+          "type": "state"
+        },
+        {
+          "name": "Atomicity",
+          "value": "Maintained for transaction",
+          "type": "property"
+        }
+      ],
+      "events": [
+        {
+          "label": "Database transaction commits changes",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "complete",
+      "title": "Database reflects the combined operation",
+      "activeNode": "database",
+      "explanation": "After a successful commit, both staged changes are persisted. If the transaction fails before commit, the transaction can be rolled back so partial changes are not committed.",
+      "code": "await _unitOfWork.SaveChangesAsync(ct);\n\n// Order and inventory changes are committed\n// within the same unit-of-work boundary.",
+      "activeLines": [
+        1,
+        3,
+        4
+      ],
+      "output": "Order and inventory changes persisted",
+      "variables": [
+        {
+          "name": "OrderConfirmed",
+          "value": "true",
+          "type": "bool"
+        },
+        {
+          "name": "InventoryReserved",
+          "value": "true",
+          "type": "bool"
+        }
+      ],
+      "events": [
+        {
+          "label": "Database reflects the combined operation",
+          "kind": "success"
+        }
+      ]
+    }
+  ]
+}

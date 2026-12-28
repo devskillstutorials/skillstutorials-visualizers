@@ -1,0 +1,225 @@
+{
+  "id": "dotnet-boxing-unboxing",
+  "category": "C# and .NET Internals",
+  "posterTheme": "theme-orange",
+  "badge": "INTERACTIVE",
+  "title": "Boxing and Unboxing",
+  "shortTitle": "Boxing / Unboxing",
+  "summary": "Follow value types as they are boxed into object references and later unboxed with runtime type checking.",
+  "nodes": [
+    {
+      "id": "value",
+      "label": "Value Type",
+      "description": "Contains an original value"
+    },
+    {
+      "id": "boxing",
+      "label": "Boxing",
+      "description": "Converts value to object"
+    },
+    {
+      "id": "box",
+      "label": "Boxed Object",
+      "description": "Contains a copy of the value"
+    },
+    {
+      "id": "reference",
+      "label": "Object Reference",
+      "description": "References the box"
+    },
+    {
+      "id": "unboxing",
+      "label": "Unboxing",
+      "description": "Extracts the value type"
+    },
+    {
+      "id": "result",
+      "label": "Result",
+      "description": "Receives the value copy"
+    }
+  ],
+  "steps": [
+    {
+      "id": "value",
+      "title": "A value-type variable is initialized",
+      "activeNode": "value",
+      "explanation": "The int variable contains 42. Value types have value semantics, but their physical storage location depends on context and runtime implementation.",
+      "code": "int score = 42;\nConsole.WriteLine(score);",
+      "activeLines": [
+        1,
+        2
+      ],
+      "output": "42",
+      "variables": [
+        {
+          "name": "score",
+          "value": "42",
+          "type": "int"
+        }
+      ],
+      "events": [
+        {
+          "label": "Value type initialized",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "box",
+      "title": "Assigning the value to object performs boxing",
+      "activeNode": "boxing",
+      "explanation": "Boxing converts a value type to object or an implemented interface. Conceptually, the runtime creates a managed object containing a copy of the value and provides a reference to it.",
+      "code": "int score = 42;\nobject boxed = score;",
+      "activeLines": [
+        1,
+        2
+      ],
+      "output": "Boxing conversion completed",
+      "variables": [
+        {
+          "name": "score",
+          "value": "42",
+          "type": "int"
+        },
+        {
+          "name": "boxed",
+          "value": "Reference to boxed Int32",
+          "type": "object"
+        }
+      ],
+      "events": [
+        {
+          "label": "Boxing occurred",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "copy",
+      "title": "Box contains a copy of the original value",
+      "activeNode": "box",
+      "explanation": "The box stores the value as it existed at boxing time. Updating the original variable later does not update the value stored inside the box.",
+      "code": "int score = 42;\nobject boxed = score;\nscore = 100;\nConsole.WriteLine(boxed);",
+      "activeLines": [
+        1,
+        2,
+        3,
+        4
+      ],
+      "output": "42",
+      "variables": [
+        {
+          "name": "score",
+          "value": "100",
+          "type": "int"
+        },
+        {
+          "name": "BoxedValue",
+          "value": "42",
+          "type": "Int32"
+        }
+      ],
+      "events": [
+        {
+          "label": "Original and boxed values differ",
+          "kind": "info"
+        }
+      ]
+    },
+    {
+      "id": "pass-object",
+      "title": "Object reference is passed to an object parameter",
+      "activeNode": "reference",
+      "explanation": "An API accepting object may cause boxing when a value type is passed. Generic APIs and overloads can often avoid unnecessary boxing.",
+      "code": "static void Log(object value)\n{\n    Console.WriteLine(value);\n}\nLog(42);",
+      "activeLines": [
+        1,
+        2,
+        3,
+        5
+      ],
+      "output": "42",
+      "variables": [
+        {
+          "name": "Parameter",
+          "value": "object",
+          "type": "signature"
+        },
+        {
+          "name": "Argument",
+          "value": "Boxed Int32",
+          "type": "object"
+        }
+      ],
+      "events": [
+        {
+          "label": "Boxed value passed to object",
+          "kind": "info"
+        }
+      ]
+    },
+    {
+      "id": "unbox",
+      "title": "Explicit cast unboxes the value",
+      "activeNode": "unboxing",
+      "explanation": "Unboxing extracts the value from the boxed object. The runtime checks that the box contains the expected underlying value type.",
+      "code": "object boxed = 42;\nint score = (int)boxed;\nConsole.WriteLine(score);",
+      "activeLines": [
+        1,
+        2,
+        3
+      ],
+      "output": "42",
+      "variables": [
+        {
+          "name": "boxed",
+          "value": "Boxed Int32",
+          "type": "object"
+        },
+        {
+          "name": "score",
+          "value": "42",
+          "type": "int"
+        }
+      ],
+      "events": [
+        {
+          "label": "Unboxing succeeded",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "safe-cast",
+      "title": "Pattern matching safely checks the boxed type",
+      "activeNode": "result",
+      "explanation": "Unboxing a box containing a different value type throws InvalidCastException. Pattern matching checks the runtime type before assigning the extracted value.",
+      "code": "object boxed = 42;\nif (boxed is int value)\n{\n    Console.WriteLine(value);\n}",
+      "activeLines": [
+        1,
+        2,
+        3,
+        4
+      ],
+      "output": "42",
+      "variables": [
+        {
+          "name": "RuntimeType",
+          "value": "System.Int32",
+          "type": "Type"
+        },
+        {
+          "name": "PatternMatch",
+          "value": "true",
+          "type": "bool"
+        }
+      ],
+      "events": [
+        {
+          "label": "Safe type check completed",
+          "kind": "success"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,344 @@
+{
+  "id": "efcore-linq-to-sql",
+  "category": "Entity Framework Core",
+  "posterTheme": "theme-amber",
+  "badge": "INTERACTIVE",
+  "title": "LINQ to SQL Translation",
+  "shortTitle": "LINQ to SQL",
+  "summary": "Discover how EF Core converts LINQ expression trees into SQL, handles parameters, translates projections, and identifies expressions that cannot be translated.",
+  "nodes": [
+    {
+      "id": "linq",
+      "label": "LINQ Query",
+      "description": "The developer defines the query using C# expressions."
+    },
+    {
+      "id": "expression",
+      "label": "Expression Tree",
+      "description": "EF Core receives a structured representation of the query."
+    },
+    {
+      "id": "pipeline",
+      "label": "Query Pipeline",
+      "description": "EF Core processes and prepares the query."
+    },
+    {
+      "id": "translation",
+      "label": "SQL Translation",
+      "description": "The provider converts supported expressions into SQL."
+    },
+    {
+      "id": "parameters",
+      "label": "SQL Parameters",
+      "description": "Values are represented as database parameters."
+    },
+    {
+      "id": "command",
+      "label": "SQL Command",
+      "description": "The generated command is prepared for execution."
+    },
+    {
+      "id": "database",
+      "label": "Database",
+      "description": "The database executes the translated SQL."
+    },
+    {
+      "id": "result",
+      "label": "Result Materialization",
+      "description": "Returned rows become the requested CLR result."
+    }
+  ],
+  "steps": [
+    {
+      "id": "write-linq",
+      "title": "Write a LINQ Query",
+      "activeNode": "linq",
+      "explanation": "The developer expresses the required data using LINQ. EF Core interprets query operators against IQueryable sources and translates supported expressions through the configured database provider.",
+      "code": "var minimumPrice = 10000;\n\n          var query = _context.Products\n              .Where(p => p.Price >= minimumPrice)\n              .OrderBy(p => p.Name);",
+      "activeLines": [
+        1,
+        3,
+        4,
+        5
+      ],
+      "output": "LINQ query defined\nFilter: Price >= 10000",
+      "variables": [
+        {
+          "name": "minimumPrice",
+          "value": "10000",
+          "type": "decimal"
+        },
+        {
+          "name": "source",
+          "value": "DbSet<Product>",
+          "type": "IQueryable"
+        }
+      ],
+      "events": [
+        {
+          "label": "LINQ query created",
+          "kind": "success"
+        },
+        {
+          "label": "Provider translation pending",
+          "kind": "info"
+        }
+      ]
+    },
+    {
+      "id": "expression-tree",
+      "title": "Build the Expression Tree",
+      "activeNode": "expression",
+      "explanation": "An IQueryable query is represented as an expression tree rather than immediately running each operation as ordinary in-memory C# code. The tree describes the source, predicate, and ordering operations.",
+      "code": "var query = _context.Products\n              .Where(p => p.Price >= minimumPrice)\n              .OrderBy(p => p.Name);\n\n          // Query.Provider and query.Expression\n          // describe the provider query",
+      "activeLines": [
+        1,
+        2,
+        3,
+        5,
+        6
+      ],
+      "output": "Expression tree:\nProducts → Where → OrderBy",
+      "variables": [
+        {
+          "name": "expression",
+          "value": "MethodCallExpression",
+          "type": "Expression"
+        },
+        {
+          "name": "operators",
+          "value": "Where, OrderBy",
+          "type": "string"
+        }
+      ],
+      "events": [
+        {
+          "label": "Expression tree composed",
+          "kind": "success"
+        },
+        {
+          "label": "Query remains deferred",
+          "kind": "info"
+        }
+      ]
+    },
+    {
+      "id": "query-pipeline",
+      "title": "EF Core Processes the Query",
+      "activeNode": "pipeline",
+      "explanation": "EF Core processes the expression using its query infrastructure, applies model metadata and query transformations, and prepares the expression for provider-specific translation.",
+      "code": "var sql = query.ToQueryString();\n\n          // EF Core processes the expression\n          // and asks the provider to generate SQL",
+      "activeLines": [
+        1,
+        3,
+        4
+      ],
+      "output": "Query pipeline processed\nProvider: SQL Server",
+      "variables": [
+        {
+          "name": "model",
+          "value": "Product entity mapping",
+          "type": "Metadata"
+        },
+        {
+          "name": "provider",
+          "value": "SQL Server",
+          "type": "string"
+        }
+      ],
+      "events": [
+        {
+          "label": "Query pipeline executed",
+          "kind": "success"
+        },
+        {
+          "label": "Provider translation requested",
+          "kind": "info"
+        }
+      ]
+    },
+    {
+      "id": "sql-translation",
+      "title": "Translate LINQ Operators into SQL",
+      "activeNode": "translation",
+      "explanation": "The provider translates Where into a SQL predicate and OrderBy into an ORDER BY clause. The generated SQL depends on the provider, model mapping, and query shape.",
+      "code": "SELECT [p].[Id], [p].[Name], [p].[Price]\n          FROM [Products] AS [p]\n          WHERE [p].[Price] >= @minimumPrice\n          ORDER BY [p].[Name]",
+      "activeLines": [
+        1,
+        2,
+        3,
+        4
+      ],
+      "output": "LINQ Where → SQL WHERE\nLINQ OrderBy → SQL ORDER BY",
+      "variables": [
+        {
+          "name": "sqlPredicate",
+          "value": "Price >= @minimumPrice",
+          "type": "SQL"
+        },
+        {
+          "name": "sqlOrdering",
+          "value": "ORDER BY Name",
+          "type": "SQL"
+        }
+      ],
+      "events": [
+        {
+          "label": "WHERE clause generated",
+          "kind": "success"
+        },
+        {
+          "label": "ORDER BY clause generated",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "parameterization",
+      "title": "Create SQL Parameters",
+      "activeNode": "parameters",
+      "explanation": "Captured values such as minimumPrice are generally parameterized. Parameterization separates query structure from values and helps avoid SQL injection when values are supplied through LINQ rather than unsafe SQL string concatenation.",
+      "code": "var minimumPrice = 10000;\n\n          var query = _context.Products\n              .Where(p => p.Price >= minimumPrice);\n\n          var sql = query.ToQueryString();",
+      "activeLines": [
+        1,
+        3,
+        4,
+        6
+      ],
+      "output": "SQL parameter:\n@minimumPrice = 10000",
+      "variables": [
+        {
+          "name": "parameter",
+          "value": "@minimumPrice",
+          "type": "SQL Parameter"
+        },
+        {
+          "name": "value",
+          "value": "10000",
+          "type": "decimal"
+        }
+      ],
+      "events": [
+        {
+          "label": "Captured value parameterized",
+          "kind": "success"
+        },
+        {
+          "label": "Query structure separated from value",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "prepare-command",
+      "title": "Prepare the Database Command",
+      "activeNode": "command",
+      "explanation": "When the query is executed, EF Core creates the provider command and supplies its parameters. ToQueryString is useful for inspecting SQL, but it does not execute the query.",
+      "code": "var products = await query.ToListAsync();\n\n          // Execution creates and sends the command\n          // ToQueryString() alone does not execute it",
+      "activeLines": [
+        1,
+        3,
+        4
+      ],
+      "output": "Command prepared\nExecution triggered by ToListAsync",
+      "variables": [
+        {
+          "name": "executionMethod",
+          "value": "ToListAsync",
+          "type": "Method"
+        },
+        {
+          "name": "commandState",
+          "value": "Ready",
+          "type": "string"
+        }
+      ],
+      "events": [
+        {
+          "label": "Query execution requested",
+          "kind": "success"
+        },
+        {
+          "label": "Command prepared",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "database-execute",
+      "title": "Database Executes the SQL",
+      "activeNode": "database",
+      "explanation": "The database receives the SQL and parameter values, then evaluates the predicate and ordering. The database engine decides how to execute the query based on its optimizer and available indexes.",
+      "code": "-- Generated SQL\n          SELECT Id, Name, Price\n          FROM Products\n          WHERE Price >= @minimumPrice\n          ORDER BY Name;",
+      "activeLines": [
+        2,
+        3,
+        4,
+        5
+      ],
+      "output": "SQL Server executes command\nMatching rows: 3",
+      "variables": [
+        {
+          "name": "database",
+          "value": "StoreDb",
+          "type": "string"
+        },
+        {
+          "name": "rows",
+          "value": "3",
+          "type": "int"
+        },
+        {
+          "name": "execution",
+          "value": "Completed",
+          "type": "string"
+        }
+      ],
+      "events": [
+        {
+          "label": "SQL command executed",
+          "kind": "success"
+        },
+        {
+          "label": "Rows returned",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "materialize-results",
+      "title": "Materialize the Results",
+      "activeNode": "result",
+      "explanation": "EF Core reads the returned rows and creates Product objects for the requested result. If the query returns entities, tracking behavior applies unless the query uses a no-tracking option.",
+      "code": "var products = await query.ToListAsync();\n\n          // List<Product> is now materialized\n          return products;",
+      "activeLines": [
+        1,
+        3,
+        4
+      ],
+      "output": "3 Product objects created\nLINQ-to-SQL flow completed",
+      "variables": [
+        {
+          "name": "resultType",
+          "value": "List<Product>",
+          "type": "Type"
+        },
+        {
+          "name": "resultCount",
+          "value": "3",
+          "type": "int"
+        }
+      ],
+      "events": [
+        {
+          "label": "Rows materialized",
+          "kind": "success"
+        },
+        {
+          "label": "Results returned to application",
+          "kind": "success"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,229 @@
+{
+  "id": "prompt-context-lifecycle",
+  "category": "AI Lifecycle (Generic)",
+  "posterTheme": "theme-amber",
+  "badge": "INTERACTIVE",
+  "title": "Prompt & Context Engineering Lifecycle",
+  "shortTitle": "Prompt & Context",
+  "summary": "Manage prompts like versioned software: separate instructions from untrusted data, fit token budgets, test changes, and promote safely.",
+  "nodes": [
+    {
+      "id": "draft",
+      "label": "Prompt Authoring",
+      "description": "Defines role, rules, output format, and examples"
+    },
+    {
+      "id": "versioning",
+      "label": "Version & Registry",
+      "description": "Stores immutable prompt versions and metadata"
+    },
+    {
+      "id": "isolation",
+      "label": "Instruction Isolation",
+      "description": "Separates system policy from user/external data"
+    },
+    {
+      "id": "budgeting",
+      "label": "Context & Token Budget",
+      "description": "Prioritizes history, docs, and output tokens"
+    },
+    {
+      "id": "regression",
+      "label": "Regression Testing",
+      "description": "Runs edge-case and adversarial test suites"
+    },
+    {
+      "id": "release",
+      "label": "Promotion & Rollback",
+      "description": "Promotes winning version with instant rollback"
+    }
+  ],
+  "steps": [
+    {
+      "id": "pc-draft",
+      "title": "Author clear instructions and examples",
+      "activeNode": "draft",
+      "explanation": "Write explicit behavioral rules, edge-case handling, output schema expectations, and a few representative examples rather than vague prose.",
+      "code": "prompt_spec:\n  role: \"Technical triage assistant\"\n  rules: [\"Be concise\", \"Never invent APIs\", \"Return JSON\"]\n  examples: 2",
+      "activeLines": [
+        1,
+        2,
+        3,
+        4
+      ],
+      "output": "Prompt specification drafted",
+      "variables": [
+        {
+          "name": "RulesCount",
+          "value": "3",
+          "type": "int"
+        },
+        {
+          "name": "FewShotExamples",
+          "value": "2",
+          "type": "int"
+        }
+      ],
+      "events": [
+        {
+          "label": "Prompt rules authored",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "pc-version",
+      "title": "Version prompts with semantic IDs and tags",
+      "activeNode": "versioning",
+      "explanation": "Keep prompts in source control or a prompt registry with version numbers, changelog notes, and target model compatibility so every trace is reproducible.",
+      "code": "prompt_id: \"triage-system\"\nversion: \"1.4.0\"\ncompatible_models: [\"gpt-4o-mini\", \"claude-sonnet\"]",
+      "activeLines": [
+        1,
+        2,
+        3
+      ],
+      "output": "Registered triage-system v1.4.0",
+      "variables": [
+        {
+          "name": "PromptId",
+          "value": "triage-system",
+          "type": "string"
+        },
+        {
+          "name": "Version",
+          "value": "1.4.0",
+          "type": "string"
+        }
+      ],
+      "events": [
+        {
+          "label": "Prompt version recorded",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "pc-isolate",
+      "title": "Separate system instructions from untrusted input",
+      "activeNode": "isolation",
+      "explanation": "Keep high-privilege instructions in the system/developer role and wrap user text or external documents in clear data boundaries so untrusted text cannot override rules.",
+      "code": "messages = [\n  { role: \"system\", content: SYSTEM_POLICY },\n  { role: \"user\", content: f\"<user_input>\\n{user_text}\\n</user_input>\" }\n]",
+      "activeLines": [
+        1,
+        2,
+        3,
+        4
+      ],
+      "output": "System rules isolated from user payload",
+      "variables": [
+        {
+          "name": "RoleSeparation",
+          "value": "Enforced",
+          "type": "bool"
+        }
+      ],
+      "events": [
+        {
+          "label": "Instruction boundary applied",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "pc-budget",
+      "title": "Allocate context window within token budgets",
+      "activeNode": "budgeting",
+      "explanation": "Reserve tokens for system instructions, top context blocks, recent turns, and model output. Trim or summarize older history when approaching limits.",
+      "code": "budget = {\n  max_context: 16000,\n  system_and_tools: 1800,\n  retrieved_docs: 6000,\n  chat_history: 4200,\n  reserved_output: 4000\n}",
+      "activeLines": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "output": "Context packed within 16,000-token budget",
+      "variables": [
+        {
+          "name": "MaxContext",
+          "value": "16000",
+          "type": "int"
+        },
+        {
+          "name": "ReservedOutput",
+          "value": "4000",
+          "type": "int"
+        }
+      ],
+      "events": [
+        {
+          "label": "Token budget enforced",
+          "kind": "info"
+        }
+      ]
+    },
+    {
+      "id": "pc-regression",
+      "title": "Run regression suite across edge cases",
+      "activeNode": "regression",
+      "explanation": "Test the new prompt version against ambiguous inputs, missing context, formatting checks, and adversarial prompts before promoting.",
+      "code": "suite_result = run_eval(\n  prompt=\"triage-system@1.4.0\",\n  tests=[\"normal\", \"ambiguous\", \"missing_doc\", \"injection\"]\n)",
+      "activeLines": [
+        1,
+        2,
+        3,
+        4
+      ],
+      "output": "All 4 test categories met target thresholds",
+      "variables": [
+        {
+          "name": "FormatPassRate",
+          "value": "100%",
+          "type": "string"
+        },
+        {
+          "name": "RegressionStatus",
+          "value": "Passed",
+          "type": "string"
+        }
+      ],
+      "events": [
+        {
+          "label": "Prompt regression suite passed",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "pc-release",
+      "title": "Promote version and keep instant rollback ready",
+      "activeNode": "release",
+      "explanation": "Point the production alias to v1.4.0 while retaining v1.3.2 ready for immediate one-step rollback if live metrics degrade.",
+      "code": "alias[\"production\"] = \"triage-system@1.4.0\"\nprevious_stable    = \"triage-system@1.3.2\"",
+      "activeLines": [
+        1,
+        2
+      ],
+      "output": "Production alias now points to v1.4.0",
+      "variables": [
+        {
+          "name": "ActiveVersion",
+          "value": "1.4.0",
+          "type": "string"
+        },
+        {
+          "name": "RollbackVersion",
+          "value": "1.3.2",
+          "type": "string"
+        }
+      ],
+      "events": [
+        {
+          "label": "Prompt promoted to production",
+          "kind": "success"
+        }
+      ]
+    }
+  ]
+}

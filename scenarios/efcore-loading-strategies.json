@@ -1,0 +1,317 @@
+{
+  "id": "efcore-loading-strategies",
+  "category": "Entity Framework Core",
+  "posterTheme": "theme-cyan",
+  "badge": "INTERACTIVE",
+  "title": "Eager, Lazy and Explicit Loading",
+  "shortTitle": "Loading Strategies",
+  "summary": "Compare how EF Core loads related data using Include, lazy-loading proxies, and explicit loading through the DbContext entry API.",
+  "nodes": [
+    {
+      "id": "request",
+      "label": "Related Data Needed",
+      "description": "The application requires related entity information."
+    },
+    {
+      "id": "eager",
+      "label": "Eager Loading",
+      "description": "Include loads related data as part of the initial query."
+    },
+    {
+      "id": "lazy",
+      "label": "Lazy Loading",
+      "description": "Accessing a navigation property triggers a query when configured."
+    },
+    {
+      "id": "explicit",
+      "label": "Explicit Loading",
+      "description": "The application explicitly requests a navigation load."
+    },
+    {
+      "id": "database",
+      "label": "Database Queries",
+      "description": "The selected strategy determines when queries execute."
+    },
+    {
+      "id": "result",
+      "label": "Related Data",
+      "description": "The application accesses the loaded navigation data."
+    }
+  ],
+  "steps": [
+    {
+      "id": "need-related-data",
+      "title": "Application Needs Related Data",
+      "activeNode": "request",
+      "explanation": "An application loads a Category and also needs its Products. EF Core offers different loading strategies, each with different query timing and performance implications.",
+      "code": "var category = await _context.Categories\n              .FirstAsync(c => c.Id == 5);\n\n          // Application also needs category.Products",
+      "activeLines": [
+        1,
+        2,
+        4
+      ],
+      "output": "Category 5 loaded\nProducts navigation not necessarily loaded",
+      "variables": [
+        {
+          "name": "categoryId",
+          "value": "5",
+          "type": "int"
+        },
+        {
+          "name": "relatedData",
+          "value": "Required",
+          "type": "string"
+        }
+      ],
+      "events": [
+        {
+          "label": "Principal entity loaded",
+          "kind": "success"
+        },
+        {
+          "label": "Related data requested",
+          "kind": "info"
+        }
+      ]
+    },
+    {
+      "id": "eager-loading",
+      "title": "Eager Loading with Include",
+      "activeNode": "eager",
+      "explanation": "Eager loading requests related data as part of the original query using Include. Depending on the relationship and query configuration, EF Core may use joins or additional queries, such as when split queries are configured.",
+      "code": "var category = await _context.Categories\n              .Include(c => c.Products)\n              .FirstAsync(c => c.Id == 5);",
+      "activeLines": [
+        1,
+        2,
+        3
+      ],
+      "output": "Category and Products requested together\nProducts navigation populated",
+      "variables": [
+        {
+          "name": "loadingStrategy",
+          "value": "Eager",
+          "type": "string"
+        },
+        {
+          "name": "include",
+          "value": "Products",
+          "type": "Navigation"
+        },
+        {
+          "name": "queryCount",
+          "value": "Provider/query-shape dependent",
+          "type": "string"
+        }
+      ],
+      "events": [
+        {
+          "label": "Include applied",
+          "kind": "success"
+        },
+        {
+          "label": "Related data requested immediately",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "eager-result",
+      "title": "Access Eager-Loaded Data",
+      "activeNode": "database",
+      "explanation": "The related products have been loaded as part of the eager-loading operation. The application can iterate over the navigation collection without triggering a separate lazy-loading query.",
+      "code": "foreach (var product in category.Products)\n          {\n              Console.WriteLine(product.Name);\n          }",
+      "activeLines": [
+        1,
+        3
+      ],
+      "output": "Products available:\nLaptop\nMonitor\nKeyboard",
+      "variables": [
+        {
+          "name": "category.Products.Count",
+          "value": "3",
+          "type": "int"
+        },
+        {
+          "name": "additionalLazyQuery",
+          "value": "No",
+          "type": "bool"
+        }
+      ],
+      "events": [
+        {
+          "label": "Related products available",
+          "kind": "success"
+        },
+        {
+          "label": "Navigation collection accessed",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "lazy-configuration",
+      "title": "Configure Lazy Loading",
+      "activeNode": "lazy",
+      "explanation": "Lazy loading can be enabled with EF Core proxies by installing the proxies package, enabling UseLazyLoadingProxies, and making navigation properties virtual. It also requires an appropriate live context when the navigation is accessed.",
+      "code": "builder.Services.AddDbContext<AppDbContext>(\n              options => options\n                  .UseLazyLoadingProxies()\n                  .UseSqlServer(connectionString)\n          );\n\n          public class Category\n          {\n              public int Id { get; set; }\n              public virtual ICollection<Product> Products { get; set; }\n                  = new List<Product>();\n          }",
+      "activeLines": [
+        1,
+        2,
+        3,
+        4,
+        8,
+        11,
+        12
+      ],
+      "output": "Lazy-loading proxies enabled\nVirtual navigation configured",
+      "variables": [
+        {
+          "name": "strategy",
+          "value": "Lazy Loading",
+          "type": "string"
+        },
+        {
+          "name": "proxy",
+          "value": "Enabled",
+          "type": "bool"
+        },
+        {
+          "name": "navigation",
+          "value": "virtual Products",
+          "type": "Property"
+        }
+      ],
+      "events": [
+        {
+          "label": "Proxy configuration enabled",
+          "kind": "success"
+        },
+        {
+          "label": "Virtual navigation configured",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "lazy-access",
+      "title": "Access Navigation and Trigger Loading",
+      "activeNode": "database",
+      "explanation": "When the application accesses an unloaded virtual navigation property on a proxy entity, EF Core can issue a database query to load it. Repeated navigation access across many entities can produce the N+1 query problem.",
+      "code": "var category = await _context.Categories\n              .FirstAsync(c => c.Id == 5);\n\n          // May trigger a query when accessed\n          var products = category.Products;",
+      "activeLines": [
+        1,
+        2,
+        5
+      ],
+      "output": "Category query executed\nProducts navigation accessed\nAdditional query triggered",
+      "variables": [
+        {
+          "name": "strategy",
+          "value": "Lazy Loading",
+          "type": "string"
+        },
+        {
+          "name": "additionalQuery",
+          "value": "Triggered",
+          "type": "bool"
+        }
+      ],
+      "events": [
+        {
+          "label": "Navigation accessed",
+          "kind": "info"
+        },
+        {
+          "label": "Related data query triggered",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "explicit-loading",
+      "title": "Load Related Data Explicitly",
+      "activeNode": "explicit",
+      "explanation": "Explicit loading gives the application direct control over when a navigation is loaded. The Entry API can load a reference or collection navigation on demand.",
+      "code": "var category = await _context.Categories\n              .FirstAsync(c => c.Id == 5);\n\n          await _context.Entry(category)\n              .Collection(c => c.Products)\n              .LoadAsync();",
+      "activeLines": [
+        1,
+        2,
+        4,
+        5,
+        6
+      ],
+      "output": "Category loaded\nExplicit Products load requested",
+      "variables": [
+        {
+          "name": "strategy",
+          "value": "Explicit Loading",
+          "type": "string"
+        },
+        {
+          "name": "navigation",
+          "value": "Products",
+          "type": "Collection"
+        },
+        {
+          "name": "loadStatus",
+          "value": "Completed",
+          "type": "string"
+        }
+      ],
+      "events": [
+        {
+          "label": "Explicit load invoked",
+          "kind": "success"
+        },
+        {
+          "label": "Related collection loaded",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "compare-strategies",
+      "title": "Compare the Loading Strategies",
+      "activeNode": "result",
+      "explanation": "Eager loading requests related data up front, lazy loading retrieves it when a navigation is accessed, and explicit loading lets application code request it at a chosen time. Choose based on the data needed and the number of queries generated.",
+      "code": "// Eager\n          .Include(c => c.Products)\n\n          // Lazy\n          var products = category.Products;\n\n          // Explicit\n          await _context.Entry(category)\n              .Collection(c => c.Products)\n              .LoadAsync();",
+      "activeLines": [
+        1,
+        2,
+        4,
+        5,
+        7,
+        8,
+        9
+      ],
+      "output": "Eager: Load with initial query\nLazy: Load on navigation access\nExplicit: Load through Entry API",
+      "variables": [
+        {
+          "name": "eager",
+          "value": "Up-front",
+          "type": "Strategy"
+        },
+        {
+          "name": "lazy",
+          "value": "On access",
+          "type": "Strategy"
+        },
+        {
+          "name": "explicit",
+          "value": "On demand",
+          "type": "Strategy"
+        }
+      ],
+      "events": [
+        {
+          "label": "Strategies compared",
+          "kind": "success"
+        },
+        {
+          "label": "Loading flow completed",
+          "kind": "success"
+        }
+      ]
+    }
+  ]
+}

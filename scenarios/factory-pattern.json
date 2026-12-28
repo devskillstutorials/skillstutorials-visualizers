@@ -1,0 +1,230 @@
+{
+  "id": "factory-pattern",
+  "category": "Architecture and Design Patterns",
+  "posterTheme": "theme-violet",
+  "badge": "INTERACTIVE",
+  "title": "Factory Pattern",
+  "shortTitle": "Factory Pattern",
+  "summary": "Trace object creation through a factory so callers depend on an abstraction rather than concrete construction details.",
+  "nodes": [
+    {
+      "id": "client",
+      "label": "Client",
+      "description": "Requests an object"
+    },
+    {
+      "id": "factory",
+      "label": "Factory",
+      "description": "Chooses creation path"
+    },
+    {
+      "id": "input",
+      "label": "Creation Parameters",
+      "description": "Supplies configuration"
+    },
+    {
+      "id": "product",
+      "label": "Product Interface",
+      "description": "Defines contract"
+    },
+    {
+      "id": "implementation",
+      "label": "Concrete Product",
+      "description": "Implements behavior"
+    },
+    {
+      "id": "result",
+      "label": "Created Object",
+      "description": "Returns instance"
+    }
+  ],
+  "steps": [
+    {
+      "id": "request-product",
+      "title": "Client requests a product",
+      "activeNode": "client",
+      "explanation": "The client needs a payment processor but should not be responsible for selecting and constructing a concrete implementation.",
+      "code": "IPaymentProcessor processor =\n    _factory.Create(PaymentProvider.Card);",
+      "activeLines": [
+        1,
+        2
+      ],
+      "output": "Factory asked for card processor",
+      "variables": [
+        {
+          "name": "RequestedProvider",
+          "value": "Card",
+          "type": "enum"
+        },
+        {
+          "name": "Abstraction",
+          "value": "IPaymentProcessor",
+          "type": "interface"
+        }
+      ],
+      "events": [
+        {
+          "label": "Client requests a product",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "receive-input",
+      "title": "Factory receives creation parameters",
+      "activeNode": "input",
+      "explanation": "The factory receives the information required to select an implementation. Selection rules can be centralized and tested in one place.",
+      "code": "public IPaymentProcessor Create(PaymentProvider provider)\n{\n    // Select implementation from provider.\n}",
+      "activeLines": [
+        1,
+        2,
+        3
+      ],
+      "output": "Provider selection started",
+      "variables": [
+        {
+          "name": "Provider",
+          "value": "Card",
+          "type": "enum"
+        },
+        {
+          "name": "Selection",
+          "value": "Factory logic",
+          "type": "step"
+        }
+      ],
+      "events": [
+        {
+          "label": "Factory receives creation parameters",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "select-implementation",
+      "title": "Factory selects concrete implementation",
+      "activeNode": "factory",
+      "explanation": "The factory maps the requested option to a concrete product. More complex factories can validate configuration or use registered creators.",
+      "code": "return provider switch\n{\n    PaymentProvider.Card => new CardPaymentProcessor(),\n    PaymentProvider.Bank => new BankPaymentProcessor(),\n    _ => throw new NotSupportedException()\n};",
+      "activeLines": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "output": "CardPaymentProcessor selected",
+      "variables": [
+        {
+          "name": "ConcreteType",
+          "value": "CardPaymentProcessor",
+          "type": "class"
+        },
+        {
+          "name": "SelectionValid",
+          "value": "true",
+          "type": "bool"
+        }
+      ],
+      "events": [
+        {
+          "label": "Factory selects concrete implementation",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "create-product",
+      "title": "Concrete product is instantiated",
+      "activeNode": "implementation",
+      "explanation": "The factory constructs the selected class and returns it through the product interface. The caller does not need to know the concrete type.",
+      "code": "public sealed class CardPaymentProcessor\n    : IPaymentProcessor\n{\n    public Task Pay(decimal amount)\n        => ProcessCardPayment(amount);\n}",
+      "activeLines": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "output": "Concrete processor created",
+      "variables": [
+        {
+          "name": "Instance",
+          "value": "CardPaymentProcessor",
+          "type": "object"
+        },
+        {
+          "name": "Contract",
+          "value": "IPaymentProcessor",
+          "type": "interface"
+        }
+      ],
+      "events": [
+        {
+          "label": "Concrete product is instantiated",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "return-abstraction",
+      "title": "Factory returns the product abstraction",
+      "activeNode": "product",
+      "explanation": "Returning an interface keeps the caller coupled to the contract rather than the implementation and makes alternative products interchangeable.",
+      "code": "public interface IPaymentProcessor\n{\n    Task Pay(decimal amount);\n}",
+      "activeLines": [
+        1,
+        2,
+        3
+      ],
+      "output": "Product contract returned",
+      "variables": [
+        {
+          "name": "ReturnType",
+          "value": "IPaymentProcessor",
+          "type": "interface"
+        },
+        {
+          "name": "CallerKnowsConcreteType",
+          "value": "false",
+          "type": "bool"
+        }
+      ],
+      "events": [
+        {
+          "label": "Factory returns the product abstraction",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "execute-product",
+      "title": "Client uses the created product",
+      "activeNode": "result",
+      "explanation": "The client invokes the product through its interface. The factory controls creation; the product controls its own behavior.",
+      "code": "await processor.Pay(250m);",
+      "activeLines": [
+        1
+      ],
+      "output": "Payment processor invoked",
+      "variables": [
+        {
+          "name": "Amount",
+          "value": "250.00",
+          "type": "decimal"
+        },
+        {
+          "name": "Processor",
+          "value": "Card",
+          "type": "provider"
+        }
+      ],
+      "events": [
+        {
+          "label": "Client uses the created product",
+          "kind": "success"
+        }
+      ]
+    }
+  ]
+}

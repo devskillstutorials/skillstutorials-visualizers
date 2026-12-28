@@ -1,0 +1,320 @@
+{
+  "id": "efcore-migrations-workflow",
+  "category": "Entity Framework Core",
+  "posterTheme": "theme-amber",
+  "badge": "INTERACTIVE",
+  "title": "EF Core Migrations Workflow",
+  "shortTitle": "Migrations",
+  "summary": "Understand how EF Core compares model changes, creates migration files, generates database scripts, and applies schema updates.",
+  "nodes": [
+    {
+      "id": "model",
+      "label": "Entity Model",
+      "description": "Developers modify entity classes and model configuration."
+    },
+    {
+      "id": "snapshot",
+      "label": "Model Snapshot",
+      "description": "EF Core maintains the previous model representation."
+    },
+    {
+      "id": "migration",
+      "label": "Migration Files",
+      "description": "The migration records schema operations."
+    },
+    {
+      "id": "review",
+      "label": "Review Migration",
+      "description": "Developers inspect generated schema changes."
+    },
+    {
+      "id": "script",
+      "label": "SQL Script",
+      "description": "EF Core can generate a deployment script."
+    },
+    {
+      "id": "database",
+      "label": "Database Update",
+      "description": "The migration is applied to the target database."
+    },
+    {
+      "id": "history",
+      "label": "Migration History",
+      "description": "Applied migrations are recorded in the history table."
+    }
+  ],
+  "steps": [
+    {
+      "id": "change-model",
+      "title": "Change the Entity Model",
+      "activeNode": "model",
+      "explanation": "A developer changes the EF Core model, for example by adding a Description property to Product. A migration is needed to bring the database schema in line with the updated model.",
+      "code": "public class Product\n          {\n              public int Id { get; set; }\n              public string Name { get; set; } = \"\";\n\n              public string? Description { get; set; }\n          }",
+      "activeLines": [
+        1,
+        3,
+        4,
+        6
+      ],
+      "output": "Product model changed\nNew property: Description",
+      "variables": [
+        {
+          "name": "entity",
+          "value": "Product",
+          "type": "Class"
+        },
+        {
+          "name": "newProperty",
+          "value": "Description",
+          "type": "string?"
+        }
+      ],
+      "events": [
+        {
+          "label": "Model changed",
+          "kind": "success"
+        },
+        {
+          "label": "Schema update required",
+          "kind": "info"
+        }
+      ]
+    },
+    {
+      "id": "compare-snapshot",
+      "title": "Compare Against Model Snapshot",
+      "activeNode": "snapshot",
+      "explanation": "EF Core migrations use a model snapshot to represent the previous model state. When a migration is added, EF Core compares the current model with that snapshot to identify schema differences.",
+      "code": "// Existing snapshot:\n          Product\n          {\n              Id\n              Name\n          }\n\n          // Current model:\n          Product\n          {\n              Id\n              Name\n              Description\n          }",
+      "activeLines": [
+        1,
+        2,
+        3,
+        4,
+        8,
+        9,
+        10
+      ],
+      "output": "Model difference detected\nAdded property: Description",
+      "variables": [
+        {
+          "name": "snapshotPropertyCount",
+          "value": "2",
+          "type": "int"
+        },
+        {
+          "name": "currentPropertyCount",
+          "value": "3",
+          "type": "int"
+        },
+        {
+          "name": "difference",
+          "value": "Description",
+          "type": "string"
+        }
+      ],
+      "events": [
+        {
+          "label": "Model snapshot compared",
+          "kind": "success"
+        },
+        {
+          "label": "Schema difference identified",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "add-migration",
+      "title": "Create a Migration",
+      "activeNode": "migration",
+      "explanation": "The Add-Migration command scaffolds migration code and updates the model snapshot. The generated migration normally contains Up and Down methods describing how to apply and reverse the schema change.",
+      "code": "dotnet ef migrations add AddProductDescription\n\n          // Generated migration:\n          public partial class AddProductDescription\n              : Migration\n          {\n              protected override void Up(\n                  MigrationBuilder migrationBuilder)\n              {\n                  migrationBuilder.AddColumn<string>(\n                      name: \"Description\",\n                      table: \"Products\",\n                      nullable: true\n                  );\n              }\n          }",
+      "activeLines": [
+        1,
+        3,
+        4,
+        6,
+        8,
+        10,
+        11,
+        12,
+        13
+      ],
+      "output": "Migration created\nName: AddProductDescription\nOperation: AddColumn",
+      "variables": [
+        {
+          "name": "migration",
+          "value": "AddProductDescription",
+          "type": "Migration"
+        },
+        {
+          "name": "operation",
+          "value": "AddColumn",
+          "type": "string"
+        },
+        {
+          "name": "column",
+          "value": "Description",
+          "type": "string"
+        }
+      ],
+      "events": [
+        {
+          "label": "Migration scaffolded",
+          "kind": "success"
+        },
+        {
+          "label": "Model snapshot updated",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "review-migration",
+      "title": "Review Up and Down Operations",
+      "activeNode": "review",
+      "explanation": "Developers should inspect generated migration code before applying it. Up defines the forward schema change; Down defines how to reverse it. Review is especially important for destructive changes and production data.",
+      "code": "protected override void Up(\n              MigrationBuilder migrationBuilder)\n          {\n              migrationBuilder.AddColumn<string>(\n                  name: \"Description\",\n                  table: \"Products\",\n                  nullable: true\n              );\n          }\n\n          protected override void Down(\n              MigrationBuilder migrationBuilder)\n          {\n              migrationBuilder.DropColumn(\n                  name: \"Description\",\n                  table: \"Products\"\n              );\n          }",
+      "activeLines": [
+        1,
+        3,
+        5,
+        6,
+        7,
+        11,
+        13,
+        15,
+        16,
+        17
+      ],
+      "output": "Up: Add Description column\nDown: Drop Description column",
+      "variables": [
+        {
+          "name": "upOperation",
+          "value": "AddColumn",
+          "type": "string"
+        },
+        {
+          "name": "downOperation",
+          "value": "DropColumn",
+          "type": "string"
+        }
+      ],
+      "events": [
+        {
+          "label": "Migration reviewed",
+          "kind": "success"
+        },
+        {
+          "label": "Rollback operation checked",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "generate-script",
+      "title": "Generate a SQL Deployment Script",
+      "activeNode": "script",
+      "explanation": "EF Core can generate SQL scripts from migrations. Reviewing and deploying scripts is often preferable for controlled environments because database changes can be inspected and approved before execution.",
+      "code": "dotnet ef migrations script\n\n          // Generate an idempotent script:\n          dotnet ef migrations script --idempotent",
+      "activeLines": [
+        1,
+        3
+      ],
+      "output": "SQL migration script generated\nSchema operation: ALTER TABLE",
+      "variables": [
+        {
+          "name": "scriptType",
+          "value": "Idempotent",
+          "type": "string"
+        },
+        {
+          "name": "deploymentArtifact",
+          "value": "SQL Script",
+          "type": "string"
+        }
+      ],
+      "events": [
+        {
+          "label": "SQL script generated",
+          "kind": "success"
+        },
+        {
+          "label": "Deployment review possible",
+          "kind": "info"
+        }
+      ]
+    },
+    {
+      "id": "apply-migration",
+      "title": "Apply Migration to the Database",
+      "activeNode": "database",
+      "explanation": "The database update command applies pending migrations to the configured database. In production, teams often use reviewed SQL scripts or controlled deployment tooling rather than running migrations automatically during application startup.",
+      "code": "dotnet ef database update\n\n          // Applies pending migrations\n          // to the configured database",
+      "activeLines": [
+        1,
+        3,
+        4
+      ],
+      "output": "Database update started\nALTER TABLE Products executed\nMigration applied",
+      "variables": [
+        {
+          "name": "database",
+          "value": "StoreDb",
+          "type": "string"
+        },
+        {
+          "name": "migrationStatus",
+          "value": "Applied",
+          "type": "string"
+        }
+      ],
+      "events": [
+        {
+          "label": "Pending migration applied",
+          "kind": "success"
+        },
+        {
+          "label": "Database schema updated",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "migration-history",
+      "title": "Record Migration History",
+      "activeNode": "history",
+      "explanation": "EF Core records applied migrations in the __EFMigrationsHistory table by default. This allows EF Core to determine which migrations have already been applied to a database.",
+      "code": "SELECT *\n          FROM __EFMigrationsHistory\n          ORDER BY MigrationId;",
+      "activeLines": [
+        1,
+        2,
+        3
+      ],
+      "output": "Migration history:\n20261129090000_AddProductDescription",
+      "variables": [
+        {
+          "name": "historyTable",
+          "value": "__EFMigrationsHistory",
+          "type": "Table"
+        },
+        {
+          "name": "appliedMigration",
+          "value": "AddProductDescription",
+          "type": "string"
+        }
+      ],
+      "events": [
+        {
+          "label": "Migration recorded",
+          "kind": "success"
+        },
+        {
+          "label": "Database migration state synchronized",
+          "kind": "success"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,180 @@
+{
+  "id": "dotnet-structured-output",
+  "category": ".NET & AI Integration",
+  "posterTheme": "theme-cyan",
+  "badge": "INTERACTIVE",
+  "title": "Structured Outputs & Typed DTOs in .NET",
+  "shortTitle": ".NET Structured Output",
+  "summary": "Map AI responses directly into strongly typed C# records or DTOs using JSON schemas, deserialize safely, and validate business rules before use.",
+  "nodes": [
+    {
+      "id": "dto",
+      "label": "Target C# DTO",
+      "description": "Defines strongly typed output record/class"
+    },
+    {
+      "id": "schema",
+      "label": "Schema Request",
+      "description": "Requests structured JSON matching the DTO"
+    },
+    {
+      "id": "deserialize",
+      "label": "JSON Deserialization",
+      "description": "Parses response into C# type via System.Text.Json"
+    },
+    {
+      "id": "validate",
+      "label": "Domain Validation",
+      "description": "Checks required fields, ranges, and enums"
+    },
+    {
+      "id": "consume",
+      "label": "Safe App Usage",
+      "description": "Passes validated DTO to downstream code"
+    }
+  ],
+  "steps": [
+    {
+      "id": "so-dto",
+      "title": "Define the target C# record/DTO",
+      "activeNode": "dto",
+      "explanation": "Design a clear C# record or class with explicit property types (enums, numbers, booleans, arrays) instead of parsing free-form text with regex.",
+      "code": "public sealed record TicketClassification(\n    string Category,\n    string Priority,\n    bool NeedsEscalation,\n    string Summary);",
+      "activeLines": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "output": "Defined TicketClassification DTO contract",
+      "variables": [
+        {
+          "name": "DtoName",
+          "value": "TicketClassification",
+          "type": "record"
+        },
+        {
+          "name": "Properties",
+          "value": "4",
+          "type": "int"
+        }
+      ],
+      "events": [
+        {
+          "label": "Output DTO defined",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "so-req",
+      "title": "Request structured output from model",
+      "activeNode": "schema",
+      "explanation": "Configure response format / schema constraints on ChatOptions so the model returns JSON aligned with your expected structure.",
+      "code": "var options = new ChatOptions\n{\n    ResponseFormat = ChatResponseFormat.ForJsonSchema<TicketClassification>()\n};\nvar res = await chatClient.GetResponseAsync(messages, options, ct);",
+      "activeLines": [
+        1,
+        2,
+        3,
+        4
+      ],
+      "output": "Received JSON payload matching TicketClassification schema",
+      "variables": [
+        {
+          "name": "ResponseFormat",
+          "value": "JsonSchema<TicketClassification>",
+          "type": "ChatResponseFormat"
+        }
+      ],
+      "events": [
+        {
+          "label": "Structured JSON received",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "so-deser",
+      "title": "Deserialize into strongly typed C# object",
+      "activeNode": "deserialize",
+      "explanation": "Use System.Text.Json to deserialize the JSON text into TicketClassification and handle null/parse failures safely.",
+      "code": "var parsed = JsonSerializer.Deserialize<TicketClassification>(\n    res.Text ?? \"{}\",\n    JsonSerializerOptions.Web)\n    ?? throw new InvalidOperationException(\"Failed to deserialize structured output.\");",
+      "activeLines": [
+        1,
+        2,
+        3,
+        4
+      ],
+      "output": "Deserialized TicketClassification(Category: \"Auth\", Priority: \"High\", NeedsEscalation: true)",
+      "variables": [
+        {
+          "name": "Category",
+          "value": "Auth",
+          "type": "string"
+        },
+        {
+          "name": "Priority",
+          "value": "High",
+          "type": "string"
+        }
+      ],
+      "events": [
+        {
+          "label": "Deserialized to C# DTO",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "so-val",
+      "title": "Validate field values against business rules",
+      "activeNode": "validate",
+      "explanation": "Schema compliance does not guarantee business validity—check allowed categories, non-empty summaries, and sensible values.",
+      "code": "if (string.IsNullOrWhiteSpace(parsed.Summary) || !AllowedCategories.Contains(parsed.Category))\n    throw new ArgumentException(\"Structured output failed business validation.\");",
+      "activeLines": [
+        1,
+        2
+      ],
+      "output": "Business validation passed for TicketClassification",
+      "variables": [
+        {
+          "name": "BusinessValid",
+          "value": "true",
+          "type": "bool"
+        }
+      ],
+      "events": [
+        {
+          "label": "Domain validation succeeded",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "so-use",
+      "title": "Use validated DTO in application logic",
+      "activeNode": "consume",
+      "explanation": "Route tickets, update database records, or trigger alerts using strongly typed properties with compile-time safety.",
+      "code": "if (parsed.NeedsEscalation)\n    await pager.AlertOnCallAsync(parsed.Category, parsed.Summary, ct);",
+      "activeLines": [
+        1,
+        2
+      ],
+      "output": "Routed high-priority Auth ticket using typed DTO",
+      "variables": [
+        {
+          "name": "Escalated",
+          "value": "true",
+          "type": "bool"
+        }
+      ],
+      "events": [
+        {
+          "label": "Typed DTO consumed safely",
+          "kind": "success"
+        }
+      ]
+    }
+  ]
+}

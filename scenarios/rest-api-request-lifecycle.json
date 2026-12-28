@@ -1,0 +1,268 @@
+{
+  "id": "rest-api-request-lifecycle",
+  "category": "Distributed Systems and Resilience",
+  "posterTheme": "theme-cyan",
+  "badge": "INTERACTIVE",
+  "title": "REST API Request Lifecycle",
+  "shortTitle": "REST API Lifecycle",
+  "summary": "Trace an HTTP request through DNS and transport at a high level, ASP.NET Core middleware, routing, endpoint execution, serialization and the response.",
+  "nodes": [
+    {
+      "id": "client",
+      "label": "API Client",
+      "description": "Sends HTTP request"
+    },
+    {
+      "id": "server",
+      "label": "Web Server",
+      "description": "Accepts connection"
+    },
+    {
+      "id": "middleware",
+      "label": "Middleware Pipeline",
+      "description": "Processes request stages"
+    },
+    {
+      "id": "routing",
+      "label": "Endpoint Routing",
+      "description": "Selects endpoint"
+    },
+    {
+      "id": "endpoint",
+      "label": "API Endpoint",
+      "description": "Executes application logic"
+    },
+    {
+      "id": "serialization",
+      "label": "Serialization",
+      "description": "Creates response body"
+    },
+    {
+      "id": "client-response",
+      "label": "Client Response",
+      "description": "Receives HTTP response"
+    }
+  ],
+  "steps": [
+    {
+      "id": "send",
+      "title": "Client sends an HTTP request",
+      "activeNode": "client",
+      "explanation": "The client sends an HTTP request to the API. The request contains a method, path, headers and optionally a body.",
+      "code": "GET /api/products/42 HTTP/1.1\nHost: api.example.com\nAccept: application/json",
+      "activeLines": [
+        1,
+        2,
+        3
+      ],
+      "output": "HTTP request created",
+      "variables": [
+        {
+          "name": "Method",
+          "value": "GET",
+          "type": "HTTP method"
+        },
+        {
+          "name": "Path",
+          "value": "/api/products/42",
+          "type": "route"
+        }
+      ],
+      "events": [
+        {
+          "label": "Client sends an HTTP request",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "accept",
+      "title": "Server accepts the request",
+      "activeNode": "server",
+      "explanation": "The hosting server accepts the incoming connection and passes the request into the ASP.NET Core hosting pipeline.",
+      "code": "var builder = WebApplication.CreateBuilder(args);\nvar app = builder.Build();\n\napp.Run();",
+      "activeLines": [
+        1,
+        2,
+        4
+      ],
+      "output": "Request accepted by host",
+      "variables": [
+        {
+          "name": "Host",
+          "value": "ASP.NET Core",
+          "type": "server"
+        },
+        {
+          "name": "Request",
+          "value": "HttpContext",
+          "type": "context"
+        }
+      ],
+      "events": [
+        {
+          "label": "Server accepts the request",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "middleware",
+      "title": "Middleware processes the request",
+      "activeNode": "middleware",
+      "explanation": "Middleware components execute in configured order. Each component can inspect or modify the request, call the next component, or short-circuit the pipeline.",
+      "code": "app.UseExceptionHandler();\napp.UseHttpsRedirection();\napp.UseAuthentication();\napp.UseAuthorization();",
+      "activeLines": [
+        1,
+        2,
+        3,
+        4
+      ],
+      "output": "Request passed through middleware",
+      "variables": [
+        {
+          "name": "Pipeline",
+          "value": "Configured middleware",
+          "type": "sequence"
+        },
+        {
+          "name": "Authenticated",
+          "value": "Evaluated by middleware",
+          "type": "state"
+        }
+      ],
+      "events": [
+        {
+          "label": "Middleware processes the request",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "route",
+      "title": "Routing selects an endpoint",
+      "activeNode": "routing",
+      "explanation": "Endpoint routing matches the request path and HTTP method to an endpoint. Endpoint metadata can be used by authorization and other middleware.",
+      "code": "app.MapGet(\"/api/products/{id:int}\",\n    (int id) => Results.Ok(new { Id = id }));",
+      "activeLines": [
+        1,
+        2
+      ],
+      "output": "Matching endpoint selected",
+      "variables": [
+        {
+          "name": "Route",
+          "value": "/api/products/{id:int}",
+          "type": "pattern"
+        },
+        {
+          "name": "RouteValue.id",
+          "value": "42",
+          "type": "int"
+        }
+      ],
+      "events": [
+        {
+          "label": "Routing selects an endpoint",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "execute",
+      "title": "Endpoint executes application logic",
+      "activeNode": "endpoint",
+      "explanation": "The selected endpoint invokes application code, validates input and obtains the requested data. The endpoint produces a result for ASP.NET Core to write.",
+      "code": "app.MapGet(\"/api/products/{id:int}\",\n    async (int id, IProductService products) =>\n    {\n        var product = await products.Get(id);\n        return product is null\n            ? Results.NotFound()\n            : Results.Ok(product);\n    });",
+      "activeLines": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7
+      ],
+      "output": "Endpoint returned product result",
+      "variables": [
+        {
+          "name": "ProductId",
+          "value": "42",
+          "type": "int"
+        },
+        {
+          "name": "Result",
+          "value": "Ok(product)",
+          "type": "IResult"
+        }
+      ],
+      "events": [
+        {
+          "label": "Endpoint executes application logic",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "write-response",
+      "title": "Response is serialized and sent",
+      "activeNode": "serialization",
+      "explanation": "ASP.NET Core executes the result, serializes the object according to configured formatters and writes the HTTP status, headers and body.",
+      "code": "return Results.Ok(new ProductDto(42, \"Keyboard\"));\n\n// JSON response body is written by ASP.NET Core.",
+      "activeLines": [
+        1,
+        3
+      ],
+      "output": "200 OK with JSON response",
+      "variables": [
+        {
+          "name": "StatusCode",
+          "value": "200",
+          "type": "HTTP"
+        },
+        {
+          "name": "ContentType",
+          "value": "application/json",
+          "type": "header"
+        }
+      ],
+      "events": [
+        {
+          "label": "Response is serialized and sent",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "receive",
+      "title": "Client receives the response",
+      "activeNode": "client-response",
+      "explanation": "The client receives the status code, headers and response body. It can deserialize the JSON into its client-side model.",
+      "code": "HTTP/1.1 200 OK\nContent-Type: application/json\n\n{\"id\":42,\"name\":\"Keyboard\"}",
+      "activeLines": [
+        1,
+        2,
+        4
+      ],
+      "output": "Product response received",
+      "variables": [
+        {
+          "name": "StatusCode",
+          "value": "200",
+          "type": "HTTP"
+        },
+        {
+          "name": "ProductName",
+          "value": "Keyboard",
+          "type": "string"
+        }
+      ],
+      "events": [
+        {
+          "label": "Client receives the response",
+          "kind": "success"
+        }
+      ]
+    }
+  ]
+}

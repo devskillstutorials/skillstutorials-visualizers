@@ -1,0 +1,445 @@
+{
+  "id": "background-hosted-services",
+  "category": "ASP.NET Core Background Processing",
+  "posterTheme": "theme-indigo",
+  "badge": "INTERACTIVE",
+  "title": "Background Services and Hosted Services Flow",
+  "shortTitle": "Background & Hosted Services",
+  "summary": "Trace hosted service registration, host startup, BackgroundService execution, dependency scope management, cancellation and graceful application shutdown.",
+  "nodes": [
+    {
+      "id": "startup",
+      "label": "Application Startup",
+      "description": "Configures application"
+    },
+    {
+      "id": "host",
+      "label": "Host Builder",
+      "description": "Builds host"
+    },
+    {
+      "id": "di",
+      "label": "DI Container",
+      "description": "Registers dependencies"
+    },
+    {
+      "id": "registration",
+      "label": "Hosted Service Registration",
+      "description": "Registers worker"
+    },
+    {
+      "id": "host-start",
+      "label": "Host Starts",
+      "description": "Starts hosted services"
+    },
+    {
+      "id": "execute",
+      "label": "ExecuteAsync",
+      "description": "Begins worker execution"
+    },
+    {
+      "id": "cancellation",
+      "label": "CancellationToken",
+      "description": "Monitors shutdown"
+    },
+    {
+      "id": "worker",
+      "label": "Background Worker",
+      "description": "Processes background work"
+    },
+    {
+      "id": "external",
+      "label": "Database / External Service",
+      "description": "Performs operation"
+    },
+    {
+      "id": "result",
+      "label": "Processing Result",
+      "description": "Completes work item"
+    },
+    {
+      "id": "shutdown",
+      "label": "Host Shutdown",
+      "description": "Signals cancellation"
+    },
+    {
+      "id": "cleanup",
+      "label": "Worker Cleanup",
+      "description": "Releases resources"
+    }
+  ],
+  "steps": [
+    {
+      "id": "application-startup",
+      "title": "Application configures background processing",
+      "activeNode": "startup",
+      "explanation": "The application configures services and registers the background worker as part of its startup process.",
+      "code": "var builder = WebApplication.CreateBuilder(args);\n\n// Register application services\n// Register background workers",
+      "activeLines": [
+        1,
+        3,
+        4
+      ],
+      "output": "Application configuration started",
+      "variables": [
+        {
+          "name": "Application",
+          "value": "ASP.NET Core",
+          "type": "hosted application"
+        }
+      ],
+      "events": [
+        {
+          "label": "Application startup initiated",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "host-builder",
+      "title": "Host builder prepares application host",
+      "activeNode": "host",
+      "explanation": "The Generic Host coordinates dependency injection, configuration, logging and the application lifetime.",
+      "code": "var builder = WebApplication.CreateBuilder(args);\nvar app = builder.Build();",
+      "activeLines": [
+        1,
+        2
+      ],
+      "output": "Application host configured",
+      "variables": [
+        {
+          "name": "Host",
+          "value": "WebApplication",
+          "type": "IHost"
+        },
+        {
+          "name": "Configuration",
+          "value": "Loaded",
+          "type": "state"
+        }
+      ],
+      "events": [
+        {
+          "label": "Host configured",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "dependency-injection",
+      "title": "Dependencies are registered",
+      "activeNode": "di",
+      "explanation": "The dependency injection container receives the services needed by the background worker.",
+      "code": "builder.Services.AddScoped<IReportService,\n    ReportService>();\n\nbuilder.Services.AddHostedService<\n    ReportWorker>();",
+      "activeLines": [
+        1,
+        2,
+        4,
+        5
+      ],
+      "output": "Worker dependencies registered",
+      "variables": [
+        {
+          "name": "IReportService",
+          "value": "Scoped",
+          "type": "service lifetime"
+        },
+        {
+          "name": "ReportWorker",
+          "value": "Registered",
+          "type": "hosted service"
+        }
+      ],
+      "events": [
+        {
+          "label": "Dependency registrations completed",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "hosted-registration",
+      "title": "Hosted service is registered",
+      "activeNode": "registration",
+      "explanation": "AddHostedService registers the worker with the host. The host manages its lifetime and invokes its startup and shutdown methods.",
+      "code": "builder.Services.AddHostedService<ReportWorker>();",
+      "activeLines": [
+        1
+      ],
+      "output": "ReportWorker registered",
+      "variables": [
+        {
+          "name": "WorkerType",
+          "value": "ReportWorker",
+          "type": "BackgroundService"
+        },
+        {
+          "name": "Registration",
+          "value": "Completed",
+          "type": "state"
+        }
+      ],
+      "events": [
+        {
+          "label": "Hosted service registration completed",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "host-start",
+      "title": "Application host starts worker",
+      "activeNode": "host-start",
+      "explanation": "When the host starts, it starts the registered hosted services as part of application startup.",
+      "code": "await app.StartAsync();\n\n// Host starts registered IHostedService instances.",
+      "activeLines": [
+        1,
+        3
+      ],
+      "output": "Host started\nHosted service startup invoked",
+      "variables": [
+        {
+          "name": "HostStatus",
+          "value": "Running",
+          "type": "state"
+        },
+        {
+          "name": "WorkerStatus",
+          "value": "Starting",
+          "type": "state"
+        }
+      ],
+      "events": [
+        {
+          "label": "Host starts hosted services",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "execute-async",
+      "title": "BackgroundService ExecuteAsync begins",
+      "activeNode": "execute",
+      "explanation": "BackgroundService.StartAsync invokes ExecuteAsync with a stopping token. The worker's asynchronous processing begins.",
+      "code": "public class ReportWorker : BackgroundService\n{\n    protected override async Task ExecuteAsync(\n        CancellationToken stoppingToken)\n    {\n        // Background execution begins\n    }\n}",
+      "activeLines": [
+        1,
+        3,
+        4,
+        5,
+        6,
+        7
+      ],
+      "output": "ExecuteAsync started",
+      "variables": [
+        {
+          "name": "Worker",
+          "value": "ReportWorker",
+          "type": "class"
+        },
+        {
+          "name": "StoppingToken",
+          "value": "Active",
+          "type": "CancellationToken"
+        }
+      ],
+      "events": [
+        {
+          "label": "Background execution started",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "cancellation-token",
+      "title": "Worker monitors cancellation token",
+      "activeNode": "cancellation",
+      "explanation": "The worker observes its stopping token so it can stop processing when the host begins shutdown.",
+      "code": "while (!stoppingToken.IsCancellationRequested)\n{\n    // Process work while host is running\n}",
+      "activeLines": [
+        1,
+        2,
+        3
+      ],
+      "output": "Cancellation requested: false\nWorker may continue",
+      "variables": [
+        {
+          "name": "IsCancellationRequested",
+          "value": "false",
+          "type": "bool"
+        },
+        {
+          "name": "WorkerRunning",
+          "value": "true",
+          "type": "bool"
+        }
+      ],
+      "events": [
+        {
+          "label": "Cancellation token checked",
+          "kind": "info"
+        }
+      ]
+    },
+    {
+      "id": "worker-execution",
+      "title": "Background worker processes work",
+      "activeNode": "worker",
+      "explanation": "The worker performs background processing independently of individual HTTP requests. Scoped dependencies should be resolved within an explicit service scope.",
+      "code": "using var scope = _scopeFactory.CreateScope();\n\nvar reportService = scope.ServiceProvider\n    .GetRequiredService<IReportService>();\n\nawait reportService.ProcessAsync(stoppingToken);",
+      "activeLines": [
+        1,
+        3,
+        4
+      ],
+      "output": "Background task processing started",
+      "variables": [
+        {
+          "name": "ServiceScope",
+          "value": "Created",
+          "type": "IServiceScope"
+        },
+        {
+          "name": "WorkItem",
+          "value": "DailyReport",
+          "type": "string"
+        }
+      ],
+      "events": [
+        {
+          "label": "Background work started",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "external-operation",
+      "title": "Worker accesses database or external service",
+      "activeNode": "external",
+      "explanation": "The worker performs the required operation using its scoped service dependencies, such as querying a database or calling an external service.",
+      "code": "await _dbContext.Reports.AddAsync(\n    report,\n    stoppingToken);\n\nawait _dbContext.SaveChangesAsync(\n    stoppingToken);",
+      "activeLines": [
+        1,
+        2,
+        5
+      ],
+      "output": "Report data saved",
+      "variables": [
+        {
+          "name": "DatabaseOperation",
+          "value": "Completed",
+          "type": "state"
+        },
+        {
+          "name": "CancellationToken",
+          "value": "Passed",
+          "type": "parameter"
+        }
+      ],
+      "events": [
+        {
+          "label": "External operation completed",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "processing-result",
+      "title": "Background work completes",
+      "activeNode": "result",
+      "explanation": "The worker completes the current work item, releases its scoped dependencies and continues waiting for additional work when applicable.",
+      "code": "await reportService.ProcessAsync(stoppingToken);\n\n// Scope is disposed when the using block ends.",
+      "activeLines": [
+        1,
+        3
+      ],
+      "output": "Background operation completed",
+      "variables": [
+        {
+          "name": "WorkItemStatus",
+          "value": "Completed",
+          "type": "state"
+        },
+        {
+          "name": "ServiceScope",
+          "value": "Disposed",
+          "type": "state"
+        }
+      ],
+      "events": [
+        {
+          "label": "Work item completed",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "host-shutdown",
+      "title": "Host initiates graceful shutdown",
+      "activeNode": "shutdown",
+      "explanation": "When the application host shuts down, it signals cancellation to hosted services and waits for them to stop within the configured shutdown timeout.",
+      "code": "await app.StopAsync();\n\n// Hosted services receive cancellation\n// through their stopping token.",
+      "activeLines": [
+        1,
+        3,
+        4
+      ],
+      "output": "Host shutdown initiated\nCancellation requested",
+      "variables": [
+        {
+          "name": "HostStatus",
+          "value": "Stopping",
+          "type": "state"
+        },
+        {
+          "name": "IsCancellationRequested",
+          "value": "true",
+          "type": "bool"
+        }
+      ],
+      "events": [
+        {
+          "label": "Host signals worker shutdown",
+          "kind": "info"
+        }
+      ]
+    },
+    {
+      "id": "worker-cleanup",
+      "title": "Worker completes shutdown and cleanup",
+      "activeNode": "cleanup",
+      "explanation": "The worker observes cancellation, stops accepting new work, finishes or safely abandons current work according to its design, and releases resources.",
+      "code": "protected override async Task ExecuteAsync(\n    CancellationToken stoppingToken)\n{\n    try\n    {\n        await ProcessLoopAsync(stoppingToken);\n    }\n    catch (OperationCanceledException)\n        when (stoppingToken.IsCancellationRequested)\n    {\n        // Expected shutdown cancellation\n    }\n}",
+      "activeLines": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9
+      ],
+      "output": "Worker stopped gracefully\nResources released",
+      "variables": [
+        {
+          "name": "WorkerStatus",
+          "value": "Stopped",
+          "type": "state"
+        },
+        {
+          "name": "Cleanup",
+          "value": "Completed",
+          "type": "state"
+        }
+      ],
+      "events": [
+        {
+          "label": "Worker shutdown completed",
+          "kind": "success"
+        }
+      ]
+    }
+  ]
+}

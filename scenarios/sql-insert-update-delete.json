@@ -1,0 +1,370 @@
+{
+  "id": "sql-insert-update-delete",
+  "category": "SQL Server",
+  "posterTheme": "theme-emerald",
+  "badge": "INTERACTIVE",
+  "title": "INSERT, UPDATE and DELETE",
+  "shortTitle": "DML Operations",
+  "summary": "Understand how SQL Server inserts new rows, updates existing records, and deletes data while enforcing constraints and maintaining indexes.",
+  "nodes": [
+    {
+      "id": "client",
+      "label": "SQL Client",
+      "description": "Submits a data modification statement."
+    },
+    {
+      "id": "insert",
+      "label": "INSERT",
+      "description": "Creates a new row in a table."
+    },
+    {
+      "id": "update",
+      "label": "UPDATE",
+      "description": "Changes values in existing rows."
+    },
+    {
+      "id": "delete",
+      "label": "DELETE",
+      "description": "Removes matching rows from a table."
+    },
+    {
+      "id": "constraints",
+      "label": "Constraints",
+      "description": "Validates keys, relationships, and data rules."
+    },
+    {
+      "id": "indexes",
+      "label": "Indexes",
+      "description": "Maintains affected index structures."
+    },
+    {
+      "id": "log",
+      "label": "Transaction Log",
+      "description": "Records changes needed for recovery."
+    },
+    {
+      "id": "result",
+      "label": "DML Result",
+      "description": "Reports the result of the modification."
+    }
+  ],
+  "steps": [
+    {
+      "id": "submit-dml",
+      "title": "Submit a Data Modification Statement",
+      "activeNode": "client",
+      "explanation": "DML statements modify data stored in SQL Server tables. The example uses a Products table and demonstrates INSERT, UPDATE, and DELETE as separate operations.",
+      "code": "-- DML operations\n          INSERT INTO Products (ProductName, Price)\n          VALUES ('Keyboard', 2500);\n\n          UPDATE Products\n          SET Price = 2800\n          WHERE ProductId = 101;\n\n          DELETE FROM Products\n          WHERE ProductId = 105;",
+      "activeLines": [
+        1,
+        2,
+        3,
+        5,
+        6,
+        7,
+        9,
+        10
+      ],
+      "output": "DML statements submitted\nOperations: INSERT, UPDATE, DELETE",
+      "variables": [
+        {
+          "name": "table",
+          "value": "Products",
+          "type": "string"
+        },
+        {
+          "name": "operations",
+          "value": "3",
+          "type": "int"
+        }
+      ],
+      "events": [
+        {
+          "label": "DML statements received",
+          "kind": "success"
+        },
+        {
+          "label": "Modification processing started",
+          "kind": "info"
+        }
+      ]
+    },
+    {
+      "id": "insert-row",
+      "title": "INSERT Creates a New Row",
+      "activeNode": "insert",
+      "explanation": "INSERT adds a new row to the target table. SQL Server validates supplied values, applies defaults and identity behavior where configured, and checks applicable constraints.",
+      "code": "INSERT INTO Products\n              (ProductName, Price, CategoryId)\n          VALUES\n              ('Keyboard', 2500, 2);\n\n          SELECT SCOPE_IDENTITY();",
+      "activeLines": [
+        1,
+        2,
+        3,
+        4,
+        6
+      ],
+      "output": "New product inserted\nProductName: Keyboard\nPrice: 2500",
+      "variables": [
+        {
+          "name": "ProductName",
+          "value": "Keyboard",
+          "type": "nvarchar"
+        },
+        {
+          "name": "Price",
+          "value": "2500",
+          "type": "decimal"
+        },
+        {
+          "name": "operation",
+          "value": "INSERT",
+          "type": "string"
+        }
+      ],
+      "events": [
+        {
+          "label": "New row prepared",
+          "kind": "success"
+        },
+        {
+          "label": "INSERT operation executed",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "update-row",
+      "title": "UPDATE Modifies Existing Rows",
+      "activeNode": "update",
+      "explanation": "UPDATE changes values for rows matching its WHERE predicate. Omitting WHERE can update every row in the target table, so the predicate should be reviewed carefully.",
+      "code": "UPDATE Products\n          SET Price = 2800\n          WHERE ProductId = 101;\n\n          SELECT @@ROWCOUNT AS RowsAffected;",
+      "activeLines": [
+        1,
+        2,
+        3,
+        5
+      ],
+      "output": "Product 101 updated\nOld Price: 2500\nNew Price: 2800",
+      "variables": [
+        {
+          "name": "ProductId",
+          "value": "101",
+          "type": "int"
+        },
+        {
+          "name": "Price",
+          "value": "2800",
+          "type": "decimal"
+        },
+        {
+          "name": "rowsAffected",
+          "value": "1",
+          "type": "int"
+        }
+      ],
+      "events": [
+        {
+          "label": "Matching row located",
+          "kind": "success"
+        },
+        {
+          "label": "UPDATE executed",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "delete-row",
+      "title": "DELETE Removes Matching Rows",
+      "activeNode": "delete",
+      "explanation": "DELETE removes rows matching the WHERE condition. It is a logged operation and can be rolled back inside an active transaction before commit. DELETE without WHERE removes all rows from the table.",
+      "code": "DELETE FROM Products\n          WHERE ProductId = 105;\n\n          SELECT @@ROWCOUNT AS RowsAffected;",
+      "activeLines": [
+        1,
+        2,
+        4
+      ],
+      "output": "Product 105 deleted\nRows affected: 1",
+      "variables": [
+        {
+          "name": "ProductId",
+          "value": "105",
+          "type": "int"
+        },
+        {
+          "name": "operation",
+          "value": "DELETE",
+          "type": "string"
+        },
+        {
+          "name": "rowsAffected",
+          "value": "1",
+          "type": "int"
+        }
+      ],
+      "events": [
+        {
+          "label": "Matching row identified",
+          "kind": "success"
+        },
+        {
+          "label": "DELETE executed",
+          "kind": "warning"
+        }
+      ]
+    },
+    {
+      "id": "validate-constraints",
+      "title": "Validate Constraints",
+      "activeNode": "constraints",
+      "explanation": "SQL Server enforces applicable constraints such as PRIMARY KEY, UNIQUE, FOREIGN KEY, CHECK, and NOT NULL requirements. A modification that violates an enforced constraint fails.",
+      "code": "ALTER TABLE Products\n          ADD CONSTRAINT CK_Products_Price\n          CHECK (Price >= 0);\n\n          -- Invalid data is rejected\n          INSERT INTO Products (ProductName, Price)\n          VALUES ('Invalid Item', -500);",
+      "activeLines": [
+        1,
+        2,
+        3,
+        6,
+        7
+      ],
+      "output": "Constraint evaluated\nNegative price rejected\nCHECK constraint violation",
+      "variables": [
+        {
+          "name": "constraint",
+          "value": "CK_Products_Price",
+          "type": "CHECK"
+        },
+        {
+          "name": "price",
+          "value": "-500",
+          "type": "decimal"
+        },
+        {
+          "name": "validation",
+          "value": "Failed",
+          "type": "string"
+        }
+      ],
+      "events": [
+        {
+          "label": "Constraint validation executed",
+          "kind": "info"
+        },
+        {
+          "label": "Invalid modification rejected",
+          "kind": "warning"
+        }
+      ]
+    },
+    {
+      "id": "maintain-indexes",
+      "title": "Maintain Affected Indexes",
+      "activeNode": "indexes",
+      "explanation": "Data modifications can also change index structures. SQL Server maintains the affected clustered and non-clustered indexes so their entries remain consistent with the table data.",
+      "code": "UPDATE Products\n          SET Price = 2800\n          WHERE ProductId = 101;\n\n          -- SQL Server maintains affected indexes",
+      "activeLines": [
+        1,
+        2,
+        3,
+        5
+      ],
+      "output": "Base row modified\nAffected index entries maintained",
+      "variables": [
+        {
+          "name": "baseTable",
+          "value": "Products",
+          "type": "Table"
+        },
+        {
+          "name": "indexMaintenance",
+          "value": "Required",
+          "type": "string"
+        }
+      ],
+      "events": [
+        {
+          "label": "Index maintenance performed",
+          "kind": "success"
+        },
+        {
+          "label": "Index structures synchronized",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "transaction-log",
+      "title": "Record Changes in the Transaction Log",
+      "activeNode": "log",
+      "explanation": "SQL Server records data modifications in the transaction log to support recovery and transaction durability. The log is fundamental to rollback, crash recovery, and log-based backup and restore strategies.",
+      "code": "BEGIN TRANSACTION;\n\n          UPDATE Products\n          SET Price = 2800\n          WHERE ProductId = 101;\n\n          COMMIT TRANSACTION;",
+      "activeLines": [
+        1,
+        3,
+        4,
+        5,
+        7
+      ],
+      "output": "Modification log records generated\nTransaction committed",
+      "variables": [
+        {
+          "name": "logStatus",
+          "value": "Recorded",
+          "type": "string"
+        },
+        {
+          "name": "transaction",
+          "value": "Committed",
+          "type": "string"
+        }
+      ],
+      "events": [
+        {
+          "label": "Log records generated",
+          "kind": "success"
+        },
+        {
+          "label": "Commit completed",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "dml-result",
+      "title": "Return DML Results",
+      "activeNode": "result",
+      "explanation": "After successful execution, SQL Server reports completion and affected row counts. Applications can use OUTPUT clauses when they need values from inserted, updated, or deleted rows.",
+      "code": "UPDATE Products\n          SET Price = 2800\n          OUTPUT\n              inserted.ProductId,\n              deleted.Price AS OldPrice,\n              inserted.Price AS NewPrice\n          WHERE ProductId = 101;",
+      "activeLines": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7
+      ],
+      "output": "ProductId: 101\nOldPrice: 2500\nNewPrice: 2800",
+      "variables": [
+        {
+          "name": "rowsAffected",
+          "value": "1",
+          "type": "int"
+        },
+        {
+          "name": "operationStatus",
+          "value": "Success",
+          "type": "string"
+        }
+      ],
+      "events": [
+        {
+          "label": "DML result returned",
+          "kind": "success"
+        },
+        {
+          "label": "Modification flow completed",
+          "kind": "success"
+        }
+      ]
+    }
+  ]
+}

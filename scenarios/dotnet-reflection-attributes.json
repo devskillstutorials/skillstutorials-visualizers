@@ -1,0 +1,232 @@
+{
+  "id": "dotnet-reflection-attributes",
+  "category": "C# and .NET Internals",
+  "posterTheme": "theme-amber",
+  "badge": "INTERACTIVE",
+  "title": "Reflection and Attributes",
+  "shortTitle": "Reflection & Attributes",
+  "summary": "Explore custom attributes, runtime type discovery, metadata inspection, member enumeration and reflective invocation.",
+  "nodes": [
+    {
+      "id": "attribute",
+      "label": "Custom Attribute",
+      "description": "Annotates program elements"
+    },
+    {
+      "id": "metadata",
+      "label": "Metadata",
+      "description": "Stores type information"
+    },
+    {
+      "id": "type",
+      "label": "Runtime Type",
+      "description": "Represents a type"
+    },
+    {
+      "id": "inspect",
+      "label": "Reflection",
+      "description": "Inspects members"
+    },
+    {
+      "id": "attribute-data",
+      "label": "Attribute Data",
+      "description": "Reads annotation values"
+    },
+    {
+      "id": "invoke",
+      "label": "Method Invocation",
+      "description": "Invokes discovered member"
+    }
+  ],
+  "steps": [
+    {
+      "id": "define",
+      "title": "A custom attribute type is defined",
+      "activeNode": "attribute",
+      "explanation": "Attributes add declarative metadata to code elements. A custom attribute derives from System.Attribute and can define constructor arguments or properties.",
+      "code": "[AttributeUsage(AttributeTargets.Class)]\npublic sealed class ExportAttribute : Attribute\n{\n    public string Name { get; }\n    public ExportAttribute(string name) => Name = name;\n}",
+      "activeLines": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "output": "ExportAttribute type defined",
+      "variables": [
+        {
+          "name": "Attribute",
+          "value": "Export",
+          "type": "Attribute"
+        },
+        {
+          "name": "AllowedTarget",
+          "value": "Class",
+          "type": "AttributeTargets"
+        }
+      ],
+      "events": [
+        {
+          "label": "Custom attribute declared",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "apply",
+      "title": "Attribute is applied to a class",
+      "activeNode": "metadata",
+      "explanation": "Applying an attribute associates metadata with a program element. Attribute syntax is represented in assembly metadata; an attribute object is created when retrieved through APIs that instantiate it.",
+      "code": "[Export(\"invoice-service\")]\npublic sealed class InvoiceService\n{\n    public void Process() { }\n}",
+      "activeLines": [
+        1,
+        2,
+        3,
+        4
+      ],
+      "output": "InvoiceService annotated",
+      "variables": [
+        {
+          "name": "Target",
+          "value": "InvoiceService",
+          "type": "class"
+        },
+        {
+          "name": "Argument",
+          "value": "invoice-service",
+          "type": "string"
+        }
+      ],
+      "events": [
+        {
+          "label": "Attribute metadata attached",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "get-type",
+      "title": "Reflection obtains runtime Type information",
+      "activeNode": "type",
+      "explanation": "Type represents a type at runtime. It can be obtained using typeof, GetType or assembly lookup APIs.",
+      "code": "Type serviceType = typeof(InvoiceService);\nConsole.WriteLine(serviceType.FullName);",
+      "activeLines": [
+        1,
+        2
+      ],
+      "output": "InvoiceService",
+      "variables": [
+        {
+          "name": "TypeName",
+          "value": "InvoiceService",
+          "type": "string"
+        },
+        {
+          "name": "RuntimeType",
+          "value": "System.Type",
+          "type": "Type"
+        }
+      ],
+      "events": [
+        {
+          "label": "Runtime type obtained",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "inspect",
+      "title": "Reflection enumerates type members",
+      "activeNode": "inspect",
+      "explanation": "Reflection can inspect constructors, methods, properties, fields and interfaces. BindingFlags controls which members are included; avoid unnecessary reflection in hot paths.",
+      "code": "Type type = typeof(InvoiceService);\nMethodInfo[] methods = type.GetMethods(\n    BindingFlags.Public | BindingFlags.Instance);",
+      "activeLines": [
+        1,
+        2,
+        3
+      ],
+      "output": "Public instance methods discovered",
+      "variables": [
+        {
+          "name": "InspectedType",
+          "value": "InvoiceService",
+          "type": "Type"
+        },
+        {
+          "name": "Members",
+          "value": "MethodInfo[]",
+          "type": "array"
+        }
+      ],
+      "events": [
+        {
+          "label": "Members inspected",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "read-attribute",
+      "title": "Reflection retrieves attribute information",
+      "activeNode": "attribute-data",
+      "explanation": "GetCustomAttribute<T> retrieves an attribute instance when present. CustomAttributeData can inspect metadata without constructing attribute instances.",
+      "code": "ExportAttribute? export = typeof(InvoiceService)\n    .GetCustomAttribute<ExportAttribute>();\nConsole.WriteLine(export?.Name);",
+      "activeLines": [
+        1,
+        2,
+        3
+      ],
+      "output": "invoice-service",
+      "variables": [
+        {
+          "name": "AttributeFound",
+          "value": "true",
+          "type": "bool"
+        },
+        {
+          "name": "ExportName",
+          "value": "invoice-service",
+          "type": "string"
+        }
+      ],
+      "events": [
+        {
+          "label": "Attribute value retrieved",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "invoke",
+      "title": "A discovered method is invoked reflectively",
+      "activeNode": "invoke",
+      "explanation": "MethodInfo.Invoke invokes a method dynamically with a target and argument array. Target exceptions can be wrapped in TargetInvocationException; prefer direct calls when possible.",
+      "code": "object service = new InvoiceService();\nMethodInfo? method = service.GetType()\n    .GetMethod(\"Process\");\nmethod?.Invoke(service, null);",
+      "activeLines": [
+        1,
+        2,
+        3,
+        4
+      ],
+      "output": "Process invoked reflectively",
+      "variables": [
+        {
+          "name": "Method",
+          "value": "Process",
+          "type": "MethodInfo"
+        },
+        {
+          "name": "Target",
+          "value": "InvoiceService instance",
+          "type": "object"
+        }
+      ],
+      "events": [
+        {
+          "label": "Reflective invocation completed",
+          "kind": "success"
+        }
+      ]
+    }
+  ]
+}

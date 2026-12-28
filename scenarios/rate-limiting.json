@@ -1,0 +1,414 @@
+{
+  "id": "rate-limiting",
+  "category": "ASP.NET Core Performance",
+  "posterTheme": "theme-orange",
+  "badge": "INTERACTIVE",
+  "title": "ASP.NET Core Rate Limiting Flow",
+  "shortTitle": "Rate Limiting",
+  "summary": "Explore how ASP.NET Core rate limiting policies are applied to endpoints, evaluate configured limits, queue requests when supported and reject excess traffic with HTTP 429.",
+  "nodes": [
+    {
+      "id": "client",
+      "label": "API Client",
+      "description": "Sends request"
+    },
+    {
+      "id": "server",
+      "label": "Kestrel",
+      "description": "Receives request"
+    },
+    {
+      "id": "middleware",
+      "label": "Rate Limiting Middleware",
+      "description": "Applies configured policy"
+    },
+    {
+      "id": "policy",
+      "label": "Endpoint Policy",
+      "description": "Selects rate limit"
+    },
+    {
+      "id": "limiter",
+      "label": "Rate Limiter",
+      "description": "Evaluates request"
+    },
+    {
+      "id": "counter",
+      "label": "Request Counter",
+      "description": "Tracks usage"
+    },
+    {
+      "id": "queue",
+      "label": "Queue Evaluation",
+      "description": "Checks queue capacity"
+    },
+    {
+      "id": "allowed",
+      "label": "Request Allowed",
+      "description": "Continues pipeline"
+    },
+    {
+      "id": "controller",
+      "label": "Controller Endpoint",
+      "description": "Processes request"
+    },
+    {
+      "id": "rejected",
+      "label": "Rate Limit Rejection",
+      "description": "Rejects excess request"
+    },
+    {
+      "id": "response",
+      "label": "HTTP Response",
+      "description": "Returns result"
+    }
+  ],
+  "steps": [
+    {
+      "id": "request",
+      "title": "Client sends API request",
+      "activeNode": "client",
+      "explanation": "A client sends a request to an API endpoint protected by a configured rate limiting policy.",
+      "code": "GET /api/products HTTP/1.1\nHost: localhost:5001",
+      "activeLines": [
+        1,
+        2
+      ],
+      "output": "Incoming API request",
+      "variables": [
+        {
+          "name": "Path",
+          "value": "/api/products",
+          "type": "PathString"
+        },
+        {
+          "name": "RequestNumber",
+          "value": "1",
+          "type": "int"
+        }
+      ],
+      "events": [
+        {
+          "label": "API request received",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "kestrel",
+      "title": "Kestrel accepts request",
+      "activeNode": "server",
+      "explanation": "Kestrel accepts the request and makes it available to the ASP.NET Core middleware pipeline.",
+      "code": "HttpContext context = /* created by Kestrel */;\nvar request = context.Request;",
+      "activeLines": [
+        1,
+        2
+      ],
+      "output": "Request accepted",
+      "variables": [
+        {
+          "name": "HttpContext",
+          "value": "Active",
+          "type": "HttpContext"
+        }
+      ],
+      "events": [
+        {
+          "label": "Kestrel accepts request",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "rate-middleware",
+      "title": "Rate limiting middleware evaluates request",
+      "activeNode": "middleware",
+      "explanation": "The rate limiting middleware intercepts the request and applies the configured rate limiting behavior.",
+      "code": "app.UseRouting();\napp.UseRateLimiter();\napp.MapControllers();",
+      "activeLines": [
+        1,
+        2,
+        3
+      ],
+      "output": "Rate limiting middleware invoked",
+      "variables": [
+        {
+          "name": "RateLimiterEnabled",
+          "value": "true",
+          "type": "bool"
+        }
+      ],
+      "events": [
+        {
+          "label": "Rate limiter invoked",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "endpoint-policy",
+      "title": "Endpoint-specific policy is selected",
+      "activeNode": "policy",
+      "explanation": "The endpoint's configured rate limiting policy is selected. Policies can be applied globally or to specific endpoints.",
+      "code": "builder.Services.AddRateLimiter(options =>\n{\n    options.AddFixedWindowLimiter(\"products\", limiter =>\n    {\n        limiter.PermitLimit = 5;\n        limiter.Window = TimeSpan.FromMinutes(1);\n    });\n});",
+      "activeLines": [
+        1,
+        3,
+        4,
+        5,
+        6
+      ],
+      "output": "Policy: products\nPermit limit: 5 per minute",
+      "variables": [
+        {
+          "name": "Policy",
+          "value": "products",
+          "type": "string"
+        },
+        {
+          "name": "PermitLimit",
+          "value": "5",
+          "type": "int"
+        },
+        {
+          "name": "Window",
+          "value": "1 minute",
+          "type": "TimeSpan"
+        }
+      ],
+      "events": [
+        {
+          "label": "Rate limiting policy selected",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "limiter-evaluation",
+      "title": "Rate limiter evaluates incoming request",
+      "activeNode": "limiter",
+      "explanation": "The configured limiter checks whether the request can acquire a permit under the selected algorithm.",
+      "code": "// Rate limiter evaluates request\n// against the configured policy.\n\nvar lease = limiter.AttemptAcquire();",
+      "activeLines": [
+        1,
+        2
+      ],
+      "output": "Permit acquisition evaluated",
+      "variables": [
+        {
+          "name": "Algorithm",
+          "value": "Fixed Window",
+          "type": "string"
+        },
+        {
+          "name": "PermitAvailable",
+          "value": "true",
+          "type": "bool"
+        }
+      ],
+      "events": [
+        {
+          "label": "Permit acquisition evaluated",
+          "kind": "info"
+        }
+      ]
+    },
+    {
+      "id": "counter",
+      "title": "Request usage is tracked",
+      "activeNode": "counter",
+      "explanation": "The limiter maintains its configured usage state. For a fixed window, permits are counted within the current time window.",
+      "code": "PermitLimit = 5;\nCurrentWindowRequests = 3;\n\n// A permit is available.",
+      "activeLines": [
+        1,
+        2,
+        4
+      ],
+      "output": "Requests used: 3\nRequests permitted: 5",
+      "variables": [
+        {
+          "name": "RequestsUsed",
+          "value": "3",
+          "type": "int"
+        },
+        {
+          "name": "PermitLimit",
+          "value": "5",
+          "type": "int"
+        },
+        {
+          "name": "Remaining",
+          "value": "2",
+          "type": "int"
+        }
+      ],
+      "events": [
+        {
+          "label": "Request count evaluated",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "queue",
+      "title": "Queue capacity is evaluated",
+      "activeNode": "queue",
+      "explanation": "If permits are unavailable, the limiter evaluates the configured queue behavior. A request may be queued when the selected limiter supports queuing and queue capacity is configured.",
+      "code": "options.AddFixedWindowLimiter(\"products\", limiter =>\n{\n    limiter.PermitLimit = 5;\n    limiter.QueueLimit = 2;\n    limiter.QueueProcessingOrder =\n        QueueProcessingOrder.OldestFirst;\n});",
+      "activeLines": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "output": "Queue capacity evaluated",
+      "variables": [
+        {
+          "name": "QueueLimit",
+          "value": "2",
+          "type": "int"
+        },
+        {
+          "name": "QueueLength",
+          "value": "0",
+          "type": "int"
+        }
+      ],
+      "events": [
+        {
+          "label": "Queue behavior evaluated",
+          "kind": "info"
+        }
+      ]
+    },
+    {
+      "id": "request-allowed",
+      "title": "Request acquires a permit",
+      "activeNode": "allowed",
+      "explanation": "A request that acquires a permit continues through the remaining middleware pipeline.",
+      "code": "if (lease.IsAcquired)\n{\n    await next(context);\n}",
+      "activeLines": [
+        1,
+        2,
+        3
+      ],
+      "output": "Permit acquired\nRequest continues",
+      "variables": [
+        {
+          "name": "PermitAcquired",
+          "value": "true",
+          "type": "bool"
+        },
+        {
+          "name": "RequestStatus",
+          "value": "Allowed",
+          "type": "state"
+        }
+      ],
+      "events": [
+        {
+          "label": "Request allowed by limiter",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "controller",
+      "title": "Controller processes request",
+      "activeNode": "controller",
+      "explanation": "The allowed request reaches the endpoint and the controller performs its normal application operation.",
+      "code": "[HttpGet]\n[EnableRateLimiting(\"products\")]\npublic IActionResult GetProducts()\n{\n    return Ok(_products.GetAll());\n}",
+      "activeLines": [
+        1,
+        2,
+        3,
+        5
+      ],
+      "output": "Controller action executed",
+      "variables": [
+        {
+          "name": "Action",
+          "value": "GetProducts",
+          "type": "method"
+        },
+        {
+          "name": "StatusCode",
+          "value": "200",
+          "type": "int"
+        }
+      ],
+      "events": [
+        {
+          "label": "Controller processed request",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "rejection",
+      "title": "Excess request is rejected",
+      "activeNode": "rejected",
+      "explanation": "When no permit can be acquired and the request cannot be queued, the limiter invokes its rejection behavior. The default response is HTTP 503 unless a custom rejection handler is configured; this scenario configures HTTP 429.",
+      "code": "options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;\noptions.OnRejected = (context, token) =>\n{\n    if (context.Lease.TryGetMetadata(MetadataName.RetryAfter, out var retryAfter))\n    {\n        context.HttpContext.Response.Headers.RetryAfter =\n            ((int)retryAfter.TotalSeconds).ToString(CultureInfo.InvariantCulture);\n    }\n    return ValueTask.CompletedTask;\n};",
+      "activeLines": [
+        1,
+        2,
+        4,
+        6,
+        7,
+        9
+      ],
+      "output": "No permit available\nRequest rejected: 429",
+      "variables": [
+        {
+          "name": "PermitAcquired",
+          "value": "false",
+          "type": "bool"
+        },
+        {
+          "name": "RejectionStatus",
+          "value": "429",
+          "type": "int"
+        }
+      ],
+      "events": [
+        {
+          "label": "Request rejected by rate limiter",
+          "kind": "error"
+        }
+      ]
+    },
+    {
+      "id": "response",
+      "title": "Rate limiting response reaches client",
+      "activeNode": "response",
+      "explanation": "The client receives the configured 429 response. Retry-After is included only when the limiter lease provides RetryAfter metadata; its value is calculated from that metadata and is not a universal fixed duration.",
+      "code": "HTTP/1.1 429 Too Many Requests\nRetry-After: <calculated-seconds>\n\n// Illustrative only: the value depends on limiter metadata.",
+      "activeLines": [
+        1,
+        2
+      ],
+      "output": "HTTP 429 Too Many Requests\nRate limit exceeded",
+      "variables": [
+        {
+          "name": "StatusCode",
+          "value": "429",
+          "type": "int"
+        },
+        {
+          "name": "RetryAfter",
+          "value": "Policy dependent",
+          "type": "header"
+        }
+      ],
+      "events": [
+        {
+          "label": "Client receives rate limit response",
+          "kind": "error"
+        }
+      ]
+    }
+  ]
+}

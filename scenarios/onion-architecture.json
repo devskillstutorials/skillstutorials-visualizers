@@ -1,0 +1,241 @@
+{
+  "id": "onion-architecture",
+  "category": "Architecture and Design Patterns",
+  "posterTheme": "theme-purple",
+  "badge": "INTERACTIVE",
+  "title": "Onion Architecture",
+  "shortTitle": "Onion Architecture",
+  "summary": "Visualize the domain model at the center, surrounded by domain services, application services and outer infrastructure or presentation concerns.",
+  "nodes": [
+    {
+      "id": "presentation",
+      "label": "Presentation",
+      "description": "Handles user interaction"
+    },
+    {
+      "id": "infrastructure",
+      "label": "Infrastructure",
+      "description": "Provides external adapters"
+    },
+    {
+      "id": "application",
+      "label": "Application Services",
+      "description": "Coordinates use cases"
+    },
+    {
+      "id": "domain-services",
+      "label": "Domain Services",
+      "description": "Express domain operations"
+    },
+    {
+      "id": "domain-model",
+      "label": "Domain Model",
+      "description": "Owns core business concepts"
+    },
+    {
+      "id": "dependency",
+      "label": "Dependency Direction",
+      "description": "Points inward"
+    }
+  ],
+  "steps": [
+    {
+      "id": "outer-request",
+      "title": "Request enters from an outer layer",
+      "activeNode": "presentation",
+      "explanation": "Presentation is an outer concern. It receives user input and invokes an application service through an inward-facing abstraction.",
+      "code": "[HttpPost(\"orders/{id}/confirm\")]\npublic async Task<IActionResult> Confirm(int id)\n{\n    await _orders.Confirm(id);\n    return NoContent();\n}",
+      "activeLines": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "output": "Request enters presentation layer",
+      "variables": [
+        {
+          "name": "OrderId",
+          "value": "501",
+          "type": "int"
+        },
+        {
+          "name": "Action",
+          "value": "Confirm",
+          "type": "use case"
+        }
+      ],
+      "events": [
+        {
+          "label": "Request enters from an outer layer",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "adapter",
+      "title": "Outer infrastructure is configured",
+      "activeNode": "infrastructure",
+      "explanation": "Infrastructure contains adapters for databases, messaging and external services. These adapters implement interfaces consumed by inner layers.",
+      "code": "services.AddScoped<IOrderRepository,\n    EfOrderRepository>();\nservices.AddDbContext<AppDbContext>(options =>\n    options.UseSqlServer(connectionString));",
+      "activeLines": [
+        1,
+        2,
+        3,
+        4
+      ],
+      "output": "Infrastructure adapter registered",
+      "variables": [
+        {
+          "name": "Port",
+          "value": "IOrderRepository",
+          "type": "interface"
+        },
+        {
+          "name": "Adapter",
+          "value": "EfOrderRepository",
+          "type": "class"
+        }
+      ],
+      "events": [
+        {
+          "label": "Outer infrastructure is configured",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "application",
+      "title": "Application service coordinates behavior",
+      "activeNode": "application",
+      "explanation": "The application service orchestrates the use case and depends on domain objects and abstractions, not concrete infrastructure classes.",
+      "code": "public sealed class ConfirmOrderService\n{\n    private readonly IOrderRepository _orders;\n    public ConfirmOrderService(IOrderRepository orders)\n        => _orders = orders;\n}",
+      "activeLines": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "output": "Application service constructed",
+      "variables": [
+        {
+          "name": "Dependency",
+          "value": "IOrderRepository",
+          "type": "abstraction"
+        },
+        {
+          "name": "Layer",
+          "value": "Application",
+          "type": "architecture"
+        }
+      ],
+      "events": [
+        {
+          "label": "Application service coordinates behavior",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "domain-service",
+      "title": "Domain service expresses domain operation",
+      "activeNode": "domain-services",
+      "explanation": "A domain service contains domain logic that does not naturally belong to one entity or value object. It remains independent of infrastructure concerns.",
+      "code": "public sealed class OrderPricingService\n{\n    public decimal CalculateTotal(Order order)\n        => order.Items.Sum(x => x.UnitPrice * x.Quantity);\n}",
+      "activeLines": [
+        1,
+        2,
+        3,
+        4
+      ],
+      "output": "Domain operation calculated",
+      "variables": [
+        {
+          "name": "Service",
+          "value": "OrderPricingService",
+          "type": "domain service"
+        },
+        {
+          "name": "Result",
+          "value": "Order total",
+          "type": "decimal"
+        }
+      ],
+      "events": [
+        {
+          "label": "Domain service expresses domain operation",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "domain-core",
+      "title": "Domain model enforces invariants",
+      "activeNode": "domain-model",
+      "explanation": "The domain model is the innermost layer. Entities and value objects express business state and enforce invariants without depending on outer layers.",
+      "code": "public void Confirm()\n{\n    if (Status != OrderStatus.Pending)\n        throw new InvalidOperationException(\n            \"Only pending orders can be confirmed.\");\n    Status = OrderStatus.Confirmed;\n}",
+      "activeLines": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "output": "Order confirmed by domain behavior",
+      "variables": [
+        {
+          "name": "PreviousStatus",
+          "value": "Pending",
+          "type": "enum"
+        },
+        {
+          "name": "CurrentStatus",
+          "value": "Confirmed",
+          "type": "enum"
+        }
+      ],
+      "events": [
+        {
+          "label": "Domain model enforces invariants",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "dependency-rule",
+      "title": "Dependencies point toward the center",
+      "activeNode": "dependency",
+      "explanation": "Outer layers may depend on inner layers. Inner layers should not reference outer-layer frameworks or implementations; dependency inversion keeps the core isolated.",
+      "code": "// Application defines the port\npublic interface IOrderRepository\n{\n    Task<Order?> GetById(int id);\n}\n\n// Infrastructure implements the port\npublic sealed class EfOrderRepository : IOrderRepository { }",
+      "activeLines": [
+        1,
+        2,
+        3,
+        4,
+        7,
+        8
+      ],
+      "output": "Dependency direction remains inward",
+      "variables": [
+        {
+          "name": "CoreDependency",
+          "value": "Infrastructure",
+          "type": "false"
+        },
+        {
+          "name": "InfrastructureDependency",
+          "value": "Core abstraction",
+          "type": "true"
+        }
+      ],
+      "events": [
+        {
+          "label": "Dependencies point toward the center",
+          "kind": "success"
+        }
+      ]
+    }
+  ]
+}

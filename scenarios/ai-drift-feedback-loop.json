@@ -1,0 +1,225 @@
+{
+  "id": "ai-drift-feedback-loop",
+  "category": "AI Lifecycle (Generic)",
+  "posterTheme": "theme-amber",
+  "badge": "INTERACTIVE",
+  "title": "Model Drift, Feedback & Continuous Improvement",
+  "shortTitle": "Drift & Feedback Loop",
+  "summary": "Detect shifts in user queries, knowledge freshness, and model behavior over time, and turn production signals into structured improvements.",
+  "nodes": [
+    {
+      "id": "signals",
+      "label": "Production Signals",
+      "description": "Collects user ratings, retries, and fallbacks"
+    },
+    {
+      "id": "drift",
+      "label": "Drift Detection",
+      "description": "Spots topic shifts, stale docs, or score drops"
+    },
+    {
+      "id": "triage",
+      "label": "Root-Cause Triage",
+      "description": "Separates retrieval, prompt, data, or model issues"
+    },
+    {
+      "id": "curation",
+      "label": "Dataset Curation",
+      "description": "Adds verified examples and labels"
+    },
+    {
+      "id": "retrain-tune",
+      "label": "Targeted Improvement",
+      "description": "Updates knowledge, prompts, or thresholds"
+    },
+    {
+      "id": "verify",
+      "label": "Re-Validation",
+      "description": "Confirms fix without breaking existing cases"
+    }
+  ],
+  "steps": [
+    {
+      "id": "drift-signals",
+      "title": "Capture user feedback and behavioral signals",
+      "activeNode": "signals",
+      "explanation": "Explicit ratings (thumbs up/down) are sparse; combine them with implicit signals like immediate retries, copy/abandonment, and fallback rates.",
+      "code": "signal = {\n  \"trace_id\": \"tr_8841\",\n  \"rating\": \"thumbs_down\",\n  \"user_retried_within_15s\": true,\n  \"low_retrieval_score\": true\n}",
+      "activeLines": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "output": "Negative signal captured on trace tr_8841",
+      "variables": [
+        {
+          "name": "TraceId",
+          "value": "tr_8841",
+          "type": "string"
+        },
+        {
+          "name": "RetriedQuickly",
+          "value": "true",
+          "type": "bool"
+        }
+      ],
+      "events": [
+        {
+          "label": "Production feedback signal recorded",
+          "kind": "info"
+        }
+      ]
+    },
+    {
+      "id": "drift-detect",
+      "title": "Detect shifts in queries, knowledge, or quality",
+      "activeNode": "drift",
+      "explanation": "Even without model weight changes, new product features, outdated docs, or seasonal user questions can cause retrieval and answer quality to drift.",
+      "code": "weekly_report:\n  new_topic_share_pct: 18\n  unanswered_rate_pct: 6.2  # up from 2.1%",
+      "activeLines": [
+        1,
+        2,
+        3
+      ],
+      "output": "Drift alert: unanswered rate rose from 2.1% to 6.2%",
+      "variables": [
+        {
+          "name": "UnansweredRatePct",
+          "value": "6.2",
+          "type": "float"
+        },
+        {
+          "name": "DriftDetected",
+          "value": "true",
+          "type": "bool"
+        }
+      ],
+      "events": [
+        {
+          "label": "Quality drift detected",
+          "kind": "warning"
+        }
+      ]
+    },
+    {
+      "id": "drift-triage",
+      "title": "Diagnose the true root cause",
+      "activeNode": "triage",
+      "explanation": "Inspect failed traces to see whether the bottleneck was missing/stale source data, poor chunking, weak retrieval ranking, ambiguous prompting, or model limits.",
+      "code": "root_cause = classify_failure(trace)\n# Found: Source doc 'billing-v2.md' was added\n#        but not included in ingestion manifest.",
+      "activeLines": [
+        1,
+        2,
+        3
+      ],
+      "output": "Root cause: Missing source document in ingestion manifest",
+      "variables": [
+        {
+          "name": "CauseCategory",
+          "value": "KnowledgeCoverage",
+          "type": "string"
+        }
+      ],
+      "events": [
+        {
+          "label": "Root cause isolated",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "drift-curate",
+      "title": "Curate sanitized test cases from real failures",
+      "activeNode": "curation",
+      "explanation": "Redact sensitive data, write clear ground-truth expectations, and add the failure pattern to your evaluation set so it is tested every release.",
+      "code": "new_case = {\n  \"question\": sanitized_question,\n  \"expected_fact\": verified_billing_v2_rule,\n  \"tag\": \"billing-v2-drift\"\n}",
+      "activeLines": [
+        1,
+        2,
+        3,
+        4
+      ],
+      "output": "New regression case added under tag 'billing-v2-drift'",
+      "variables": [
+        {
+          "name": "Tag",
+          "value": "billing-v2-drift",
+          "type": "string"
+        },
+        {
+          "name": "Sanitized",
+          "value": "true",
+          "type": "bool"
+        }
+      ],
+      "events": [
+        {
+          "label": "Evaluation dataset expanded",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "drift-fix",
+      "title": "Apply the targeted fix",
+      "activeNode": "retrain-tune",
+      "explanation": "Update the knowledge source, ingestion pipeline, prompt, or retrieval configuration—preferring data/retrieval/prompt fixes before heavier model changes.",
+      "code": "ingestion_manifest.add(\"billing-v2.md\")\nrun_indexer(incremental=True)",
+      "activeLines": [
+        1,
+        2
+      ],
+      "output": "Incremental index updated with billing-v2.md",
+      "variables": [
+        {
+          "name": "IncrementalIndex",
+          "value": "true",
+          "type": "bool"
+        },
+        {
+          "name": "FixApplied",
+          "value": "true",
+          "type": "bool"
+        }
+      ],
+      "events": [
+        {
+          "label": "Targeted fix applied",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "drift-verify",
+      "title": "Re-run full eval suite and monitor recovery",
+      "activeNode": "verify",
+      "explanation": "Verify that the new case passes, existing benchmarks stay green, and live unanswered/negative-feedback rates return to baseline.",
+      "code": "run_eval(dataset=\"support_eval_v6\")\n# billing-v2-drift: PASS | overall_score: 0.93",
+      "activeLines": [
+        1,
+        2
+      ],
+      "output": "Full eval suite passed\nLive drift metrics recovering",
+      "variables": [
+        {
+          "name": "OverallScore",
+          "value": "0.93",
+          "type": "float"
+        },
+        {
+          "name": "CycleComplete",
+          "value": "true",
+          "type": "bool"
+        }
+      ],
+      "events": [
+        {
+          "label": "Continuous improvement verified",
+          "kind": "success"
+        }
+      ]
+    }
+  ]
+}

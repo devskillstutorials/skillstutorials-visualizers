@@ -1,0 +1,237 @@
+{
+  "id": "repository-pattern",
+  "category": "Architecture and Design Patterns",
+  "posterTheme": "theme-green",
+  "badge": "INTERACTIVE",
+  "title": "Repository Pattern",
+  "shortTitle": "Repository Pattern",
+  "summary": "Show how application code uses a repository abstraction while a concrete repository encapsulates persistence queries.",
+  "nodes": [
+    {
+      "id": "use-case",
+      "label": "Application Service",
+      "description": "Requests data operation"
+    },
+    {
+      "id": "interface",
+      "label": "Repository Interface",
+      "description": "Defines persistence contract"
+    },
+    {
+      "id": "repository",
+      "label": "Repository Implementation",
+      "description": "Implements contract"
+    },
+    {
+      "id": "orm",
+      "label": "ORM / DbContext",
+      "description": "Builds database operation"
+    },
+    {
+      "id": "database",
+      "label": "Database",
+      "description": "Stores records"
+    },
+    {
+      "id": "entity",
+      "label": "Entity Result",
+      "description": "Returns object"
+    }
+  ],
+  "steps": [
+    {
+      "id": "request",
+      "title": "Use case requests an entity",
+      "activeNode": "use-case",
+      "explanation": "The application service needs an order but should not need to know how the database query is implemented.",
+      "code": "public async Task<OrderDto?> GetOrder(int id)\n{\n    var order = await _orders.GetById(id);\n    return order is null ? null : OrderDto.From(order);\n}",
+      "activeLines": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "output": "Use case requests order",
+      "variables": [
+        {
+          "name": "OrderId",
+          "value": "501",
+          "type": "int"
+        },
+        {
+          "name": "Dependency",
+          "value": "IOrderRepository",
+          "type": "interface"
+        }
+      ],
+      "events": [
+        {
+          "label": "Use case requests an entity",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "contract",
+      "title": "Repository contract defines operations",
+      "activeNode": "interface",
+      "explanation": "The repository interface expresses the persistence operations required by the application. It is commonly placed in an inner layer.",
+      "code": "public interface IOrderRepository\n{\n    Task<Order?> GetById(int id);\n    Task Add(Order order);\n}",
+      "activeLines": [
+        1,
+        2,
+        3,
+        4
+      ],
+      "output": "Repository contract identified",
+      "variables": [
+        {
+          "name": "Contract",
+          "value": "IOrderRepository",
+          "type": "interface"
+        },
+        {
+          "name": "Operations",
+          "value": "GetById, Add",
+          "type": "members"
+        }
+      ],
+      "events": [
+        {
+          "label": "Repository contract defines operations",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "implementation",
+      "title": "Concrete repository implements the contract",
+      "activeNode": "repository",
+      "explanation": "The infrastructure implementation uses EF Core to fulfill the repository contract and encapsulates query details.",
+      "code": "public sealed class EfOrderRepository : IOrderRepository\n{\n    private readonly AppDbContext _db;\n    public EfOrderRepository(AppDbContext db) => _db = db;\n    public Task<Order?> GetById(int id) =>\n        _db.Orders.FirstOrDefaultAsync(x => x.Id == id);\n    public async Task Add(Order order) =>\n        await _db.Orders.AddAsync(order);\n}",
+      "activeLines": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8
+      ],
+      "output": "EF repository implementation selected",
+      "variables": [
+        {
+          "name": "Implementation",
+          "value": "EfOrderRepository",
+          "type": "class"
+        },
+        {
+          "name": "ORM",
+          "value": "EF Core",
+          "type": "technology"
+        }
+      ],
+      "events": [
+        {
+          "label": "Concrete repository implements the contract",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "orm-query",
+      "title": "Repository uses the ORM to query",
+      "activeNode": "orm",
+      "explanation": "The repository builds a query using DbContext and LINQ. The query is executed when an asynchronous terminal operator is awaited.",
+      "code": "return await _db.Orders\n    .AsNoTracking()\n    .FirstOrDefaultAsync(x => x.Id == id);",
+      "activeLines": [
+        1,
+        2,
+        3
+      ],
+      "output": "EF Core query executed",
+      "variables": [
+        {
+          "name": "Tracking",
+          "value": "NoTracking",
+          "type": "query option"
+        },
+        {
+          "name": "Predicate",
+          "value": "Id == 501",
+          "type": "expression"
+        }
+      ],
+      "events": [
+        {
+          "label": "Repository uses the ORM to query",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "database-result",
+      "title": "Database returns matching data",
+      "activeNode": "database",
+      "explanation": "The database executes the translated SQL and returns the matching row, which EF Core materializes as an entity.",
+      "code": "SELECT Id, Status, Total\nFROM Orders\nWHERE Id = @id;",
+      "activeLines": [
+        1,
+        2,
+        3
+      ],
+      "output": "Order row returned",
+      "variables": [
+        {
+          "name": "Rows",
+          "value": "1",
+          "type": "int"
+        },
+        {
+          "name": "Materialized",
+          "value": "Order entity",
+          "type": "type"
+        }
+      ],
+      "events": [
+        {
+          "label": "Database returns matching data",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "return-entity",
+      "title": "Repository returns entity to use case",
+      "activeNode": "entity",
+      "explanation": "The repository returns the entity or null to the application. The application can then apply use-case logic or map the entity to a DTO.",
+      "code": "Order? order = await _orders.GetById(501);\nif (order is null) return null;\nreturn OrderDto.From(order);",
+      "activeLines": [
+        1,
+        2,
+        3
+      ],
+      "output": "Order returned to application service",
+      "variables": [
+        {
+          "name": "Entity",
+          "value": "Order",
+          "type": "type"
+        },
+        {
+          "name": "Mapping",
+          "value": "OrderDto",
+          "type": "projection"
+        }
+      ],
+      "events": [
+        {
+          "label": "Repository returns entity to use case",
+          "kind": "success"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,455 @@
+{
+  "id": "mvc-core-lifecycle",
+  "category": "ASP.NET Core Pipeline",
+  "posterTheme": "theme-violet",
+  "badge": "INTERACTIVE",
+  "title": "ASP.NET Core MVC Lifecycle",
+  "shortTitle": "MVC Core Lifecycle",
+  "summary": "Trace an MVC request from middleware and endpoint selection through MVC filters, controller activation, model binding, action execution, result processing, Razor rendering, and response completion.",
+  "nodes": [
+    {
+      "id": "request",
+      "label": "HTTP Request",
+      "description": "Enters the ASP.NET Core middleware pipeline"
+    },
+    {
+      "id": "routing",
+      "label": "Endpoint Routing",
+      "description": "Selects the matching MVC endpoint"
+    },
+    {
+      "id": "security",
+      "label": "Authentication & Authorization",
+      "description": "Establishes the user and evaluates endpoint access"
+    },
+    {
+      "id": "mvc-auth",
+      "label": "MVC Authorization Filters",
+      "description": "Runs MVC authorization filters, if configured"
+    },
+    {
+      "id": "resource",
+      "label": "Resource Filters",
+      "description": "Wraps most of MVC execution and can short-circuit"
+    },
+    {
+      "id": "controller",
+      "label": "Controller & Model Binding",
+      "description": "Activates the controller and binds action inputs"
+    },
+    {
+      "id": "validation",
+      "label": "Model Validation",
+      "description": "Validates bound values and populates ModelState"
+    },
+    {
+      "id": "action",
+      "label": "Action Filters & Action",
+      "description": "Runs action filters and the controller action"
+    },
+    {
+      "id": "exception",
+      "label": "Exception Handling",
+      "description": "MVC exception filters handle eligible unhandled exceptions"
+    },
+    {
+      "id": "result",
+      "label": "Result Filters & Execution",
+      "description": "Executes IActionResult and renders a view when requested"
+    },
+    {
+      "id": "response",
+      "label": "HTTP Response & Cleanup",
+      "description": "Returns through middleware and completes request scopes"
+    }
+  ],
+  "steps": [
+    {
+      "id": "mvc-request",
+      "title": "Receive the HTTP request",
+      "activeNode": "request",
+      "explanation": "A browser or API client sends an HTTP request. The web server creates the request context and passes it into the configured ASP.NET Core middleware pipeline. Middleware can perform cross-cutting work before MVC is invoked.",
+      "code": "GET /Orders/Details/5 HTTP/1.1\nHost: example.com\nAccept: text/html",
+      "activeLines": [
+        1,
+        2,
+        3
+      ],
+      "output": "HTTP request entered the application",
+      "variables": [
+        {
+          "name": "Method",
+          "value": "GET",
+          "type": "string"
+        },
+        {
+          "name": "Path",
+          "value": "/Orders/Details/5",
+          "type": "string"
+        },
+        {
+          "name": "HttpContext",
+          "value": "Created",
+          "type": "context"
+        }
+      ],
+      "events": [
+        {
+          "label": "HTTP request received",
+          "kind": "info"
+        }
+      ]
+    },
+    {
+      "id": "mvc-route",
+      "title": "Routing selects the MVC endpoint",
+      "activeNode": "routing",
+      "explanation": "Routing middleware matches the request path and HTTP method against the registered endpoints. It selects an MVC action endpoint and makes the route values and endpoint metadata available through HttpContext.",
+      "code": "app.UseRouting();\n\n[Route(\"Orders\")]\npublic class OrdersController : Controller\n{\n    [HttpGet(\"Details/{id:int}\")]\n    public IActionResult Details(int id) => View();\n}",
+      "activeLines": [
+        1,
+        3,
+        4,
+        6,
+        7
+      ],
+      "output": "Matched endpoint: OrdersController.Details",
+      "variables": [
+        {
+          "name": "Controller",
+          "value": "OrdersController",
+          "type": "string"
+        },
+        {
+          "name": "Action",
+          "value": "Details",
+          "type": "string"
+        },
+        {
+          "name": "RouteValue.id",
+          "value": "5",
+          "type": "string"
+        }
+      ],
+      "events": [
+        {
+          "label": "MVC endpoint selected",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "mvc-authentication",
+      "title": "Run authentication and endpoint authorization",
+      "activeNode": "security",
+      "explanation": "Authentication middleware attempts to establish HttpContext.User. Authorization middleware evaluates the selected endpoint's authorization metadata and policies. This middleware-level authorization is distinct from MVC authorization filters, which belong to the MVC filter pipeline.",
+      "code": "app.UseAuthentication();\napp.UseAuthorization();",
+      "activeLines": [
+        1,
+        2
+      ],
+      "output": "User principal established\nEndpoint authorization evaluated",
+      "variables": [
+        {
+          "name": "HttpContext.User",
+          "value": "ClaimsPrincipal",
+          "type": "principal"
+        },
+        {
+          "name": "IsAuthenticated",
+          "value": "true (example)",
+          "type": "bool"
+        },
+        {
+          "name": "EndpointAuthorized",
+          "value": "true (example)",
+          "type": "bool"
+        }
+      ],
+      "events": [
+        {
+          "label": "Middleware security checks passed",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "mvc-authorization-filter",
+      "title": "Execute MVC authorization filters",
+      "activeNode": "mvc-auth",
+      "explanation": "An IAuthorizationFilter runs first in the MVC filter pipeline and can short-circuit it. With endpoint routing, the [Authorize] attribute is enforced by authorization middleware instead.",
+      "code": "public sealed class SalesOnlyFilter : IAuthorizationFilter\n{\n    public void OnAuthorization(AuthorizationFilterContext context)\n    {\n        if (!context.HttpContext.User.HasClaim(\"department\", \"sales\"))\n            context.Result = new ForbidResult();\n    }\n}",
+      "activeLines": [
+        1,
+        3,
+        5,
+        6
+      ],
+      "output": "MVC authorization filter stage completed",
+      "variables": [
+        {
+          "name": "FilterStage",
+          "value": "Authorization",
+          "type": "MVC filter"
+        },
+        {
+          "name": "ShortCircuit",
+          "value": "No (example)",
+          "type": "bool"
+        }
+      ],
+      "events": [
+        {
+          "label": "MVC authorization filters completed",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "mvc-resource-filters",
+      "title": "Execute resource filters",
+      "activeNode": "resource",
+      "explanation": "Resource filters run after authorization filters and wrap most of the remaining MVC pipeline. OnResourceExecuting runs before model binding; OnResourceExecuted runs while unwinding. A resource filter can short-circuit execution, for example when a cache entry can be returned without running the action.",
+      "code": "public sealed class SampleResourceFilter : IAsyncResourceFilter\n{\n    public async Task OnResourceExecutionAsync(\n        ResourceExecutingContext context,\n        ResourceExecutionDelegate next)\n    {\n        // Before model binding and the rest of MVC execution.\n        var executed = await next();\n        // After the inner MVC pipeline completes.\n    }\n}",
+      "activeLines": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        7,
+        8
+      ],
+      "output": "Resource filter entered\nInner MVC pipeline invoked",
+      "variables": [
+        {
+          "name": "FilterStage",
+          "value": "Resource",
+          "type": "MVC filter"
+        },
+        {
+          "name": "ModelBindingStarted",
+          "value": "Not yet at OnResourceExecuting",
+          "type": "state"
+        }
+      ],
+      "events": [
+        {
+          "label": "Resource filter stage entered",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "mvc-controller-binding",
+      "title": "Activate the controller and bind action parameters",
+      "activeNode": "controller",
+      "explanation": "MVC creates the controller through its controller activator and resolves constructor dependencies from DI. Model binding then obtains values from route data, query strings, forms, request bodies, and other configured value providers or input formatters. Controller activation and binding occur inside the MVC execution pipeline, after resource filters have entered.",
+      "code": "public class OrdersController : Controller\n{\n    private readonly IOrderService _orders;\n\n    public OrdersController(IOrderService orders)\n        => _orders = orders;\n\n    public IActionResult Details(int id) => View();\n}",
+      "activeLines": [
+        1,
+        3,
+        5,
+        6,
+        8
+      ],
+      "output": "OrdersController activated\nAction parameter id bound to 5",
+      "variables": [
+        {
+          "name": "ControllerInstance",
+          "value": "OrdersController",
+          "type": "object"
+        },
+        {
+          "name": "Dependency",
+          "value": "IOrderService",
+          "type": "injected service"
+        },
+        {
+          "name": "id",
+          "value": "5",
+          "type": "int"
+        }
+      ],
+      "events": [
+        {
+          "label": "Controller activated and parameters bound",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "mvc-validation",
+      "title": "Validate the bound model",
+      "activeNode": "validation",
+      "explanation": "Model validation runs after model binding and records validation or conversion errors in ModelState. For MVC views, the action commonly checks ModelState.IsValid and returns the form view with errors. Unlike API controllers decorated with [ApiController], MVC controllers with views do not automatically return HTTP 400 for every invalid model.",
+      "code": "if (!ModelState.IsValid)\n{\n    return View(model);\n}",
+      "activeLines": [
+        1,
+        2,
+        3
+      ],
+      "output": "ModelState evaluated\nModelState.IsValid = true (example)",
+      "variables": [
+        {
+          "name": "ModelState.IsValid",
+          "value": "true (example)",
+          "type": "bool"
+        },
+        {
+          "name": "ValidationErrors",
+          "value": "0 (example)",
+          "type": "int"
+        }
+      ],
+      "events": [
+        {
+          "label": "Model validation completed",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "mvc-action",
+      "title": "Run action filters and execute the action",
+      "activeNode": "action",
+      "explanation": "Action filters run immediately before and after the controller action. The action executes application logic, calls services, and returns an IActionResult such as ViewResult, RedirectToActionResult, or NotFoundResult. An action filter can short-circuit and provide a result without invoking the action.",
+      "code": "public async Task<IActionResult> Details(int id)\n{\n    var order = await _orders.GetByIdAsync(id);\n    return View(order);\n}",
+      "activeLines": [
+        1,
+        2,
+        3,
+        4
+      ],
+      "output": "Action completed\nReturned ViewResult",
+      "variables": [
+        {
+          "name": "OrderId",
+          "value": "5",
+          "type": "int"
+        },
+        {
+          "name": "ResultType",
+          "value": "ViewResult",
+          "type": "IActionResult"
+        }
+      ],
+      "events": [
+        {
+          "label": "Controller action executed",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "mvc-exception",
+      "title": "Handle eligible unhandled MVC exceptions",
+      "activeNode": "exception",
+      "explanation": "MVC exception filters can handle eligible unhandled exceptions raised within the MVC action-invocation pipeline. They do not handle every exception in the application: for example, exceptions from middleware or MVC authorization filters are outside their normal handling scope. Use exception-handling middleware for application-wide exception handling.",
+      "code": "public sealed class SampleExceptionFilter : IExceptionFilter\n{\n    public void OnException(ExceptionContext context)\n    {\n        context.Result = new ViewResult\n        {\n            ViewName = \"Error\"\n        };\n        context.ExceptionHandled = true;\n    }\n}",
+      "activeLines": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9
+      ],
+      "output": "No exception in this example\nException filter stage available for eligible failures",
+      "variables": [
+        {
+          "name": "ExceptionOccurred",
+          "value": "false (example)",
+          "type": "bool"
+        },
+        {
+          "name": "ExceptionHandled",
+          "value": "Not applicable",
+          "type": "state"
+        }
+      ],
+      "events": [
+        {
+          "label": "Exception filter stage evaluated",
+          "kind": "info"
+        }
+      ]
+    },
+    {
+      "id": "mvc-result",
+      "title": "Run result filters and execute the action result",
+      "activeNode": "result",
+      "explanation": "Result filters run around action-result execution when the result participates in the result-filter pipeline. A ViewResult invokes the view engine, which locates the Razor view, supplies the model, executes the view, and writes HTML to the response. Other IActionResult types produce redirects, status codes, files, or other response content instead.",
+      "code": "return View(\"Details\", order);\n\n// Razor view: Views/Orders/Details.cshtml\n@model Order\n<h1>Order #@Model.Id</h1>",
+      "activeLines": [
+        1,
+        3,
+        4,
+        5
+      ],
+      "output": "ViewResult executed\nRazor view rendered to HTML",
+      "variables": [
+        {
+          "name": "View",
+          "value": "Views/Orders/Details.cshtml",
+          "type": "string"
+        },
+        {
+          "name": "ContentType",
+          "value": "text/html",
+          "type": "string"
+        },
+        {
+          "name": "ResultExecuted",
+          "value": "true",
+          "type": "bool"
+        }
+      ],
+      "events": [
+        {
+          "label": "Action result executed",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "mvc-response",
+      "title": "Return the response and complete request cleanup",
+      "activeNode": "response",
+      "explanation": "The response travels back through the remaining middleware in reverse registration order. MVC releases the controller through its activator, and request-scoped services are disposed when the request scope ends. The server completes the HTTP response to the client.",
+      "code": "HTTP/1.1 200 OK\nContent-Type: text/html; charset=utf-8\n\n<html>...</html>",
+      "activeLines": [
+        1,
+        2,
+        4
+      ],
+      "output": "HTTP 200 response sent\nController and request-scoped resources cleaned up",
+      "variables": [
+        {
+          "name": "StatusCode",
+          "value": "200 (example)",
+          "type": "int"
+        },
+        {
+          "name": "ControllerReleased",
+          "value": "true",
+          "type": "bool"
+        },
+        {
+          "name": "RequestScope",
+          "value": "Disposed at request completion",
+          "type": "lifetime"
+        }
+      ],
+      "events": [
+        {
+          "label": "MVC request completed",
+          "kind": "success"
+        }
+      ]
+    }
+  ]
+}

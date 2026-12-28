@@ -1,0 +1,235 @@
+{
+  "id": "llm-observability-cost",
+  "category": "AI Lifecycle (Generic)",
+  "posterTheme": "theme-orange",
+  "badge": "INTERACTIVE",
+  "title": "LLM Observability, Latency & Cost Optimization",
+  "shortTitle": "Observability & Cost",
+  "summary": "Trace end-to-end latency, token usage, cache hits, and model routing to keep AI features fast and cost-predictable at scale.",
+  "nodes": [
+    {
+      "id": "trace",
+      "label": "Distributed Trace",
+      "description": "Correlates retrieval, prompt, and model spans"
+    },
+    {
+      "id": "cache",
+      "label": "Response / Prompt Cache",
+      "description": "Serves repeated or cached prefix work fast"
+    },
+    {
+      "id": "routing",
+      "label": "Model Routing",
+      "description": "Uses lightweight models for simple tasks"
+    },
+    {
+      "id": "tokens",
+      "label": "Token & Cost Accounting",
+      "description": "Measures input, output, and cached tokens"
+    },
+    {
+      "id": "latency",
+      "label": "Latency Profiling",
+      "description": "Finds slow retrieval, network, or generation stages"
+    },
+    {
+      "id": "alerts",
+      "label": "Budgets & Alerts",
+      "description": "Alerts on spend spikes or latency regressions"
+    }
+  ],
+  "steps": [
+    {
+      "id": "obs-trace",
+      "title": "Instrument end-to-end request traces",
+      "activeNode": "trace",
+      "explanation": "Capture a trace ID across every step—embedding, vector search, prompt assembly, and model call—so slow or broken requests can be pinpointed.",
+      "code": "with start_trace(name=\"rag_query\", user_id=uid) as trace:\n  docs = trace.span(\"retrieve\", lambda: search(q))\n  ans  = trace.span(\"generate\", lambda: llm(q, docs))",
+      "activeLines": [
+        1,
+        2,
+        3
+      ],
+      "output": "Trace recorded with retrieve and generate spans",
+      "variables": [
+        {
+          "name": "TraceActive",
+          "value": "true",
+          "type": "bool"
+        },
+        {
+          "name": "Spans",
+          "value": "retrieve, generate",
+          "type": "list"
+        }
+      ],
+      "events": [
+        {
+          "label": "End-to-end trace captured",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "obs-cache",
+      "title": "Avoid redundant work with caching",
+      "activeNode": "cache",
+      "explanation": "Cache deterministic lookups, embeddings, or identical/repeated queries with sensible TTLs and invalidation when source data changes.",
+      "code": "cached = cache.get(cache_key)\nif cached is not None:\n  return cached  # 0 model tokens, < 10ms",
+      "activeLines": [
+        1,
+        2,
+        3
+      ],
+      "output": "Cache checked before invoking model",
+      "variables": [
+        {
+          "name": "CacheHit",
+          "value": "false (example)",
+          "type": "bool"
+        },
+        {
+          "name": "SavedTokens",
+          "value": "0",
+          "type": "int"
+        }
+      ],
+      "events": [
+        {
+          "label": "Cache lookup evaluated",
+          "kind": "info"
+        }
+      ]
+    },
+    {
+      "id": "obs-routing",
+      "title": "Route simple requests to smaller, faster models",
+      "activeNode": "routing",
+      "explanation": "Use fast, lower-cost models for classification, routing, or straightforward lookups, reserving larger models for complex reasoning.",
+      "code": "model = \"small-fast-model\" if is_simple_lookup(q) else \"flagship-reasoning-model\"\nresp = call_model(model=model, prompt=prompt)",
+      "activeLines": [
+        1,
+        2
+      ],
+      "output": "Routed to small-fast-model for simple query",
+      "variables": [
+        {
+          "name": "SelectedModel",
+          "value": "small-fast-model",
+          "type": "string"
+        },
+        {
+          "name": "RoutingRule",
+          "value": "ComplexityTier",
+          "type": "string"
+        }
+      ],
+      "events": [
+        {
+          "label": "Model routing decision made",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "obs-tokens",
+      "title": "Track input, output, and cached token usage",
+      "activeNode": "tokens",
+      "explanation": "Log exact token counts per request. Bloated system prompts, chat history, or oversized retrieved chunks are the most common drivers of unnecessary cost.",
+      "code": "usage = resp.usage\ncost_usd = calc_cost(usage.input_tokens, usage.output_tokens, usage.cached_tokens)",
+      "activeLines": [
+        1,
+        2
+      ],
+      "output": "Input: 1,420 | Output: 210 | Cached: 800",
+      "variables": [
+        {
+          "name": "InputTokens",
+          "value": "1420",
+          "type": "int"
+        },
+        {
+          "name": "OutputTokens",
+          "value": "210",
+          "type": "int"
+        },
+        {
+          "name": "CachedTokens",
+          "value": "800",
+          "type": "int"
+        }
+      ],
+      "events": [
+        {
+          "label": "Token usage and cost calculated",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "obs-latency",
+      "title": "Profile latency bottlenecks across stages",
+      "activeNode": "latency",
+      "explanation": "Measure retrieval time, network round trips, and output token length; streaming responses improves perceived speed even when total generation takes a couple of seconds.",
+      "code": "span_durations_ms = {\n  \"retrieval\": 95,\n  \"prompt_build\": 12,\n  \"model_ttft\": 410,\n  \"model_total\": 1280\n}",
+      "activeLines": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "output": "Total latency: 1280ms (TTFT: 410ms)",
+      "variables": [
+        {
+          "name": "TTFTMs",
+          "value": "410",
+          "type": "int"
+        },
+        {
+          "name": "TotalMs",
+          "value": "1280",
+          "type": "int"
+        }
+      ],
+      "events": [
+        {
+          "label": "Stage latency measured",
+          "kind": "info"
+        }
+      ]
+    },
+    {
+      "id": "obs-alerts",
+      "title": "Set spend alerts and anomaly thresholds",
+      "activeNode": "alerts",
+      "explanation": "Configure budget alerts, per-tenant quotas, and spike detection so runaway loops or traffic surges trigger early warnings.",
+      "code": "alert_rules:\n  daily_spend_usd_warn: 50\n  error_spike_pct: 2.5\n  p95_latency_warn_ms: 2500",
+      "activeLines": [
+        1,
+        2,
+        3,
+        4
+      ],
+      "output": "Cost and latency alerts active",
+      "variables": [
+        {
+          "name": "DailySpendWarnUsd",
+          "value": "50",
+          "type": "int"
+        },
+        {
+          "name": "AlertsEnabled",
+          "value": "true",
+          "type": "bool"
+        }
+      ],
+      "events": [
+        {
+          "label": "Observability alerts configured",
+          "kind": "success"
+        }
+      ]
+    }
+  ]
+}

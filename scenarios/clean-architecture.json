@@ -1,0 +1,239 @@
+{
+  "id": "clean-architecture",
+  "category": "Architecture and Design Patterns",
+  "posterTheme": "theme-cyan",
+  "badge": "INTERACTIVE",
+  "title": "Clean Architecture",
+  "shortTitle": "Clean Architecture",
+  "summary": "Trace a request through Presentation, Application, Domain and Infrastructure while keeping dependencies directed toward the core.",
+  "nodes": [
+    {
+      "id": "client",
+      "label": "API Client",
+      "description": "Sends a request"
+    },
+    {
+      "id": "presentation",
+      "label": "Presentation",
+      "description": "Receives HTTP request"
+    },
+    {
+      "id": "application",
+      "label": "Application",
+      "description": "Coordinates use case"
+    },
+    {
+      "id": "domain",
+      "label": "Domain",
+      "description": "Contains business rules"
+    },
+    {
+      "id": "infrastructure",
+      "label": "Infrastructure",
+      "description": "Implements external concerns"
+    },
+    {
+      "id": "response",
+      "label": "Response",
+      "description": "Returns result"
+    }
+  ],
+  "steps": [
+    {
+      "id": "request",
+      "title": "Client sends a use-case request",
+      "activeNode": "client",
+      "explanation": "The client calls an endpoint to perform a business use case. The presentation layer translates the transport request into an application-level request.",
+      "code": "GET /api/orders/501\nAccept: application/json",
+      "activeLines": [
+        1,
+        2
+      ],
+      "output": "HTTP request received",
+      "variables": [
+        {
+          "name": "Method",
+          "value": "GET",
+          "type": "HTTP"
+        },
+        {
+          "name": "Route",
+          "value": "/api/orders/501",
+          "type": "route"
+        }
+      ],
+      "events": [
+        {
+          "label": "Client sends a use-case request",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "endpoint",
+      "title": "Presentation invokes the application layer",
+      "activeNode": "presentation",
+      "explanation": "The controller or endpoint handles HTTP concerns and delegates work to an application use case. It should not contain domain business rules.",
+      "code": "[HttpGet(\"{id}\")]\npublic async Task<IActionResult> Get(int id)\n{\n    var result = await _getOrder.Handle(id);\n    return result is null ? NotFound() : Ok(result);\n}",
+      "activeLines": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "output": "Application use case invoked",
+      "variables": [
+        {
+          "name": "Endpoint",
+          "value": "GetOrder",
+          "type": "handler"
+        },
+        {
+          "name": "OrderId",
+          "value": "501",
+          "type": "int"
+        }
+      ],
+      "events": [
+        {
+          "label": "Presentation invokes the application layer",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "use-case",
+      "title": "Application coordinates the use case",
+      "activeNode": "application",
+      "explanation": "The application layer coordinates the workflow, loads required domain objects through abstractions and invokes domain behavior.",
+      "code": "public async Task<OrderDto?> Handle(int id)\n{\n    var order = await _orders.GetById(id);\n    if (order is null) return null;\n    return OrderDto.From(order);\n}",
+      "activeLines": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "output": "Order loaded and mapped",
+      "variables": [
+        {
+          "name": "UseCase",
+          "value": "GetOrder",
+          "type": "application"
+        },
+        {
+          "name": "OrderFound",
+          "value": "true",
+          "type": "bool"
+        }
+      ],
+      "events": [
+        {
+          "label": "Application coordinates the use case",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "domain-rule",
+      "title": "Domain applies business rules",
+      "activeNode": "domain",
+      "explanation": "The domain model owns business invariants and behavior. It should not depend on ASP.NET Core, EF Core or infrastructure implementations.",
+      "code": "public sealed class Order\n{\n    public OrderStatus Status { get; private set; }\n    public void Confirm()\n    {\n        if (Status != OrderStatus.Pending)\n            throw new InvalidOperationException();\n        Status = OrderStatus.Confirmed;\n    }\n}",
+      "activeLines": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8
+      ],
+      "output": "Domain invariant checked",
+      "variables": [
+        {
+          "name": "Status",
+          "value": "Confirmed",
+          "type": "OrderStatus"
+        },
+        {
+          "name": "Rule",
+          "value": "Pending orders only",
+          "type": "invariant"
+        }
+      ],
+      "events": [
+        {
+          "label": "Domain applies business rules",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "port-adapter",
+      "title": "Infrastructure fulfills an application abstraction",
+      "activeNode": "infrastructure",
+      "explanation": "Infrastructure implements interfaces defined by the inner layers. Dependency direction points inward: infrastructure depends on abstractions, not the reverse.",
+      "code": "public sealed class EfOrderRepository : IOrderRepository\n{\n    private readonly AppDbContext _db;\n    public EfOrderRepository(AppDbContext db) => _db = db;\n    public Task<Order?> GetById(int id) =>\n        _db.Orders.FirstOrDefaultAsync(x => x.Id == id);\n}",
+      "activeLines": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "output": "Repository implementation supplies persistence",
+      "variables": [
+        {
+          "name": "Implementation",
+          "value": "EfOrderRepository",
+          "type": "class"
+        },
+        {
+          "name": "Abstraction",
+          "value": "IOrderRepository",
+          "type": "interface"
+        }
+      ],
+      "events": [
+        {
+          "label": "Infrastructure fulfills an application abstraction",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "return",
+      "title": "Use case returns a response",
+      "activeNode": "response",
+      "explanation": "The application result is translated into an HTTP response by the presentation layer. The domain remains independent of delivery and persistence details.",
+      "code": "var dto = await _getOrder.Handle(501);\nreturn dto is null ? NotFound() : Ok(dto);",
+      "activeLines": [
+        1,
+        2
+      ],
+      "output": "200 OK with order DTO",
+      "variables": [
+        {
+          "name": "StatusCode",
+          "value": "200",
+          "type": "HTTP"
+        },
+        {
+          "name": "Payload",
+          "value": "OrderDto",
+          "type": "response"
+        }
+      ],
+      "events": [
+        {
+          "label": "Use case returns a response",
+          "kind": "success"
+        }
+      ]
+    }
+  ]
+}

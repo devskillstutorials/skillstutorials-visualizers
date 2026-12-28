@@ -1,0 +1,262 @@
+{
+  "id": "retry-timeout-policies",
+  "category": "Distributed Systems and Resilience",
+  "posterTheme": "theme-red",
+  "badge": "INTERACTIVE",
+  "title": "Retry and Timeout Policies",
+  "shortTitle": "Retry & Timeout",
+  "summary": "Trace a remote call through timeout enforcement, bounded retries, backoff and jitter, and final failure handling.",
+  "nodes": [
+    {
+      "id": "caller",
+      "label": "Caller",
+      "description": "Starts operation"
+    },
+    {
+      "id": "timeout",
+      "label": "Timeout Policy",
+      "description": "Limits one attempt"
+    },
+    {
+      "id": "dependency",
+      "label": "Remote Dependency",
+      "description": "Processes request"
+    },
+    {
+      "id": "retry",
+      "label": "Retry Policy",
+      "description": "Decides another attempt"
+    },
+    {
+      "id": "backoff",
+      "label": "Backoff Delay",
+      "description": "Waits before retry"
+    },
+    {
+      "id": "success",
+      "label": "Success",
+      "description": "Returns result"
+    },
+    {
+      "id": "failure",
+      "label": "Final Failure",
+      "description": "Stops after limit"
+    }
+  ],
+  "steps": [
+    {
+      "id": "start",
+      "title": "Caller begins a remote operation",
+      "activeNode": "caller",
+      "explanation": "The caller starts an operation against a remote dependency. Resilience policies should be selected according to whether the operation is safe to retry.",
+      "code": "var response = await client.GetAsync(\n    \"/api/catalog/42\", cancellationToken);",
+      "activeLines": [
+        1,
+        2
+      ],
+      "output": "Remote operation started",
+      "variables": [
+        {
+          "name": "Operation",
+          "value": "GET catalog item",
+          "type": "HTTP"
+        },
+        {
+          "name": "Attempt",
+          "value": "1",
+          "type": "int"
+        }
+      ],
+      "events": [
+        {
+          "label": "Caller begins a remote operation",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "apply-timeout",
+      "title": "Timeout limits the attempt duration",
+      "activeNode": "timeout",
+      "explanation": "A timeout bounds how long an individual attempt may run. The timeout should be coordinated with the overall request deadline and downstream service budget.",
+      "code": "using var timeoutCts =\n    CancellationTokenSource.CreateLinkedTokenSource(ct);\ntimeoutCts.CancelAfter(TimeSpan.FromSeconds(2));\n\nvar response = await client.GetAsync(url, timeoutCts.Token);",
+      "activeLines": [
+        1,
+        2,
+        3,
+        5
+      ],
+      "output": "Attempt timeout configured",
+      "variables": [
+        {
+          "name": "AttemptTimeout",
+          "value": "2 seconds",
+          "type": "duration"
+        },
+        {
+          "name": "Cancellation",
+          "value": "Enabled",
+          "type": "behavior"
+        }
+      ],
+      "events": [
+        {
+          "label": "Timeout limits the attempt duration",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "dependency-result",
+      "title": "Dependency times out or returns transient failure",
+      "activeNode": "dependency",
+      "explanation": "A transient failure may be eligible for retry. Permanent validation errors and non-idempotent operations should not be retried blindly.",
+      "code": "// Example transient outcome:\n// HTTP 503 Service Unavailable",
+      "activeLines": [
+        1,
+        2
+      ],
+      "output": "Transient failure received",
+      "variables": [
+        {
+          "name": "StatusCode",
+          "value": "503",
+          "type": "HTTP"
+        },
+        {
+          "name": "Transient",
+          "value": "true",
+          "type": "classification"
+        }
+      ],
+      "events": [
+        {
+          "label": "Dependency times out or returns transient failure",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "retry-decision",
+      "title": "Retry policy evaluates the outcome",
+      "activeNode": "retry",
+      "explanation": "The retry policy checks the attempt count and failure classification. Retries should be bounded and should respect cancellation and the overall deadline.",
+      "code": "// Retry only selected transient failures\n// and stop after the configured attempt limit.",
+      "activeLines": [
+        1,
+        2
+      ],
+      "output": "Retry permitted",
+      "variables": [
+        {
+          "name": "Attempt",
+          "value": "1",
+          "type": "int"
+        },
+        {
+          "name": "MaxAttempts",
+          "value": "3",
+          "type": "policy"
+        }
+      ],
+      "events": [
+        {
+          "label": "Retry policy evaluates the outcome",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "backoff",
+      "title": "Backoff delay reduces retry pressure",
+      "activeNode": "backoff",
+      "explanation": "Exponential backoff increases the delay between attempts. Jitter helps prevent many clients from retrying at exactly the same time.",
+      "code": "var delay = TimeSpan.FromMilliseconds(\n    baseDelayMs * Math.Pow(2, attempt - 1));\n\nawait Task.Delay(AddJitter(delay), ct);",
+      "activeLines": [
+        1,
+        2,
+        4
+      ],
+      "output": "Backoff delay applied",
+      "variables": [
+        {
+          "name": "Backoff",
+          "value": "Increasing",
+          "type": "strategy"
+        },
+        {
+          "name": "Jitter",
+          "value": "Applied",
+          "type": "strategy"
+        }
+      ],
+      "events": [
+        {
+          "label": "Backoff delay reduces retry pressure",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "success",
+      "title": "A later attempt succeeds",
+      "activeNode": "success",
+      "explanation": "A retry may succeed after the dependency recovers. The policy returns the successful response and stops retrying.",
+      "code": "// Attempt 2 returns HTTP 200\nresponse.EnsureSuccessStatusCode();",
+      "activeLines": [
+        1,
+        2
+      ],
+      "output": "HTTP 200 returned on retry",
+      "variables": [
+        {
+          "name": "Attempt",
+          "value": "2",
+          "type": "int"
+        },
+        {
+          "name": "StatusCode",
+          "value": "200",
+          "type": "HTTP"
+        }
+      ],
+      "events": [
+        {
+          "label": "A later attempt succeeds",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "exhausted",
+      "title": "Policy stops after the retry limit",
+      "activeNode": "failure",
+      "explanation": "If all permitted attempts fail or the overall deadline expires, the policy stops and propagates the failure or invokes an explicit fallback. Retrying writes requires idempotency safeguards.",
+      "code": "// Attempts exhausted or total timeout reached.\nthrow new HttpRequestException(\n    \"Remote operation failed after retries.\");",
+      "activeLines": [
+        1,
+        2,
+        3
+      ],
+      "output": "Final failure propagated",
+      "variables": [
+        {
+          "name": "Attempts",
+          "value": "3",
+          "type": "count"
+        },
+        {
+          "name": "Outcome",
+          "value": "Failed",
+          "type": "state"
+        }
+      ],
+      "events": [
+        {
+          "label": "Policy stops after the retry limit",
+          "kind": "success"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,180 @@
+{
+  "id": "dotnet-rag-vector-flow",
+  "category": ".NET & AI Integration",
+  "posterTheme": "theme-emerald",
+  "badge": "INTERACTIVE",
+  "title": "Semantic Search & RAG with .NET & Vector/SQL Stores",
+  "shortTitle": ".NET RAG & Vectors",
+  "summary": "Trace how a .NET service embeds a user query, queries a vector-enabled store with metadata/tenant filters, builds a grounded prompt, and returns cited answers.",
+  "nodes": [
+    {
+      "id": "embed-q",
+      "label": "Embed User Query",
+      "description": "Generates query vector via IEmbeddingGenerator"
+    },
+    {
+      "id": "filter-search",
+      "label": "Vector + Filter Search",
+      "description": "Queries SQL/vector index with tenant/ACL filters"
+    },
+    {
+      "id": "context-pack",
+      "label": "Context Assembly",
+      "description": "Selects top chunks within token budget"
+    },
+    {
+      "id": "chat-ground",
+      "label": "Grounded Completion",
+      "description": "Prompts model to answer only from context"
+    },
+    {
+      "id": "cited-out",
+      "label": "Cited Response",
+      "description": "Returns answer with source references"
+    }
+  ],
+  "steps": [
+    {
+      "id": "dnrag-embed",
+      "title": "Embed the incoming query in .NET",
+      "activeNode": "embed-q",
+      "explanation": "Use your registered embedding generator to convert the user's question into a numeric vector matching the stored document embeddings.",
+      "code": "var embedding = await embeddingGenerator.GenerateVectorAsync(\n    userQuery,\n    cancellationToken: ct);",
+      "activeLines": [
+        1,
+        2,
+        3
+      ],
+      "output": "Generated query embedding vector",
+      "variables": [
+        {
+          "name": "InputQuery",
+          "value": "User question",
+          "type": "string"
+        },
+        {
+          "name": "Generator",
+          "value": "IEmbeddingGenerator",
+          "type": "service"
+        }
+      ],
+      "events": [
+        {
+          "label": "Query vector generated",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "dnrag-search",
+      "title": "Query vector store with tenant/ACL filters",
+      "activeNode": "filter-search",
+      "explanation": "Search nearest neighbors while filtering by tenant ID or document category so users only retrieve authorized records.",
+      "code": "var matches = await docStore.SearchAsync(\n    queryVector: embedding,\n    tenantId: currentUser.TenantId,\n    topK: 5,\n    ct: ct);",
+      "activeLines": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "output": "Found 5 matching chunks for the current tenant",
+      "variables": [
+        {
+          "name": "TopK",
+          "value": "5",
+          "type": "int"
+        },
+        {
+          "name": "TenantScoped",
+          "value": "true",
+          "type": "bool"
+        }
+      ],
+      "events": [
+        {
+          "label": "Filtered vector search completed",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "dnrag-pack",
+      "title": "Pack retrieved passages into prompt context",
+      "activeNode": "context-pack",
+      "explanation": "Format each chunk with a clear source identifier so the model can cite exact sources and stay within context limits.",
+      "code": "var contextBlock = string.Join(\"\\n\\n\", matches.Select(m =>\n    $\"[{m.SourceId}]\\n{m.Content}\"));",
+      "activeLines": [
+        1,
+        2
+      ],
+      "output": "Assembled grounded context block from 5 sources",
+      "variables": [
+        {
+          "name": "SourcesIncluded",
+          "value": "5",
+          "type": "int"
+        }
+      ],
+      "events": [
+        {
+          "label": "Context block formatted",
+          "kind": "info"
+        }
+      ]
+    },
+    {
+      "id": "dnrag-ask",
+      "title": "Request grounded answer from chat client",
+      "activeNode": "chat-ground",
+      "explanation": "Instruct the model to rely on the provided sources, cite tags, and state when information is missing.",
+      "code": "List<ChatMessage> msgs =\n[\n    new(ChatRole.System, $\"Answer using ONLY these sources:\\n{contextBlock}\"),\n    new(ChatRole.User, userQuery)\n];\nvar reply = await chatClient.GetResponseAsync(msgs, cancellationToken: ct);",
+      "activeLines": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "output": "Grounded completion returned from model",
+      "variables": [
+        {
+          "name": "GroundedPrompt",
+          "value": "true",
+          "type": "bool"
+        }
+      ],
+      "events": [
+        {
+          "label": "Model generated grounded reply",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "dnrag-resp",
+      "title": "Return answer with source citations",
+      "activeNode": "cited-out",
+      "explanation": "Return both the generated answer and the source IDs used so the client UI can display clickable references.",
+      "code": "var sources = matches.Select(m => m.SourceId).Distinct().ToArray();\nreturn new RagAnswerResponse(reply.Text ?? \"\", sources);",
+      "activeLines": [
+        1,
+        2
+      ],
+      "output": "Returned RagAnswerResponse with deduplicated sources",
+      "variables": [
+        {
+          "name": "ResponseDto",
+          "value": "RagAnswerResponse",
+          "type": "record"
+        }
+      ],
+      "events": [
+        {
+          "label": "Cited RAG response sent",
+          "kind": "success"
+        }
+      ]
+    }
+  ]
+}

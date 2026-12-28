@@ -1,0 +1,367 @@
+{
+  "id": "efcore-entity-tracking",
+  "category": "Entity Framework Core",
+  "posterTheme": "theme-violet",
+  "badge": "INTERACTIVE",
+  "title": "Entity Tracking and States",
+  "shortTitle": "Entity Tracking",
+  "summary": "Understand how EF Core tracks entity instances and moves them through Detached, Unchanged, Added, Modified, and Deleted states.",
+  "nodes": [
+    {
+      "id": "entity",
+      "label": "Entity Object",
+      "description": "A CLR object represents a database record."
+    },
+    {
+      "id": "attach",
+      "label": "Tracking Entry",
+      "description": "The context begins tracking the entity."
+    },
+    {
+      "id": "unchanged",
+      "label": "Unchanged State",
+      "description": "The tracked entity has no detected changes."
+    },
+    {
+      "id": "modified",
+      "label": "Modified State",
+      "description": "EF Core detects changes to tracked properties."
+    },
+    {
+      "id": "added",
+      "label": "Added State",
+      "description": "A new entity is scheduled for insertion."
+    },
+    {
+      "id": "deleted",
+      "label": "Deleted State",
+      "description": "A tracked entity is scheduled for deletion."
+    },
+    {
+      "id": "save",
+      "label": "SaveChanges",
+      "description": "EF Core generates database commands for pending changes."
+    },
+    {
+      "id": "database",
+      "label": "Database",
+      "description": "The database receives the generated commands."
+    }
+  ],
+  "steps": [
+    {
+      "id": "create-entity",
+      "title": "Create an Entity Object",
+      "activeNode": "entity",
+      "explanation": "An entity is a regular CLR object that represents application data. Creating an object with new does not automatically make it tracked by a DbContext.",
+      "code": "var product = new Product\n          {\n              Id = 101,\n              Name = \"Laptop\",\n              Price = 75000\n          };",
+      "activeLines": [
+        1,
+        3,
+        4,
+        5
+      ],
+      "output": "Product object created\nTracking state: Detached",
+      "variables": [
+        {
+          "name": "product.Id",
+          "value": "101",
+          "type": "int"
+        },
+        {
+          "name": "product.Name",
+          "value": "Laptop",
+          "type": "string"
+        },
+        {
+          "name": "EntityState",
+          "value": "Detached",
+          "type": "enum"
+        }
+      ],
+      "events": [
+        {
+          "label": "CLR object created",
+          "kind": "success"
+        },
+        {
+          "label": "Not tracked yet",
+          "kind": "info"
+        }
+      ]
+    },
+    {
+      "id": "attach-entity",
+      "title": "Attach Entity to DbContext",
+      "activeNode": "attach",
+      "explanation": "Attach adds an existing entity to the context's tracking system. For an entity with a generated key that is already set, EF Core generally begins tracking it as Unchanged.",
+      "code": "_context.Products.Attach(product);\n\n          var state = _context.Entry(product).State;",
+      "activeLines": [
+        1,
+        3
+      ],
+      "output": "Product attached to DbContext\nState: Unchanged",
+      "variables": [
+        {
+          "name": "entity",
+          "value": "Product 101",
+          "type": "Product"
+        },
+        {
+          "name": "EntityState",
+          "value": "Unchanged",
+          "type": "enum"
+        }
+      ],
+      "events": [
+        {
+          "label": "Entity attached",
+          "kind": "success"
+        },
+        {
+          "label": "Tracking entry created",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "unchanged-state",
+      "title": "Entity Is Unchanged",
+      "activeNode": "unchanged",
+      "explanation": "An entity loaded by a normal tracking query is usually in the Unchanged state after materialization. EF Core keeps its original values to compare against later modifications.",
+      "code": "var product = await _context.Products\n              .FirstAsync(p => p.Id == 101);\n\n          var state = _context.Entry(product).State;\n\n          // Unchanged",
+      "activeLines": [
+        1,
+        2,
+        4,
+        6
+      ],
+      "output": "Product retrieved\nOriginal values captured\nState: Unchanged",
+      "variables": [
+        {
+          "name": "product.Name",
+          "value": "Laptop",
+          "type": "string"
+        },
+        {
+          "name": "originalName",
+          "value": "Laptop",
+          "type": "string"
+        },
+        {
+          "name": "EntityState",
+          "value": "Unchanged",
+          "type": "enum"
+        }
+      ],
+      "events": [
+        {
+          "label": "Tracking query completed",
+          "kind": "success"
+        },
+        {
+          "label": "Original values available",
+          "kind": "info"
+        }
+      ]
+    },
+    {
+      "id": "modified-state",
+      "title": "Modify a Tracked Entity",
+      "activeNode": "modified",
+      "explanation": "When a tracked entity property changes, EF Core's change detection can identify the difference and mark the entity Modified. Automatic change detection normally occurs during SaveChanges and when certain tracking APIs are used.",
+      "code": "product.Price = 80000;\n\n          _context.ChangeTracker.DetectChanges();\n\n          var state = _context.Entry(product).State;",
+      "activeLines": [
+        1,
+        3,
+        5
+      ],
+      "output": "Price changed: 75000 → 80000\nState: Modified",
+      "variables": [
+        {
+          "name": "originalPrice",
+          "value": "75000",
+          "type": "decimal"
+        },
+        {
+          "name": "currentPrice",
+          "value": "80000",
+          "type": "decimal"
+        },
+        {
+          "name": "EntityState",
+          "value": "Modified",
+          "type": "enum"
+        }
+      ],
+      "events": [
+        {
+          "label": "Property value changed",
+          "kind": "success"
+        },
+        {
+          "label": "Change detected",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "added-state",
+      "title": "Add a New Entity",
+      "activeNode": "added",
+      "explanation": "Calling Add marks a new entity as Added. EF Core will generate an INSERT command when SaveChanges is executed. Related entities can also be marked Added when discovered through the entity graph.",
+      "code": "var newProduct = new Product\n          {\n              Name = \"Keyboard\",\n              Price = 2500\n          };\n\n          _context.Products.Add(newProduct);",
+      "activeLines": [
+        1,
+        3,
+        4,
+        5
+      ],
+      "output": "New Product created\nState: Added\nPending command: INSERT",
+      "variables": [
+        {
+          "name": "product.Name",
+          "value": "Keyboard",
+          "type": "string"
+        },
+        {
+          "name": "product.Price",
+          "value": "2500",
+          "type": "decimal"
+        },
+        {
+          "name": "EntityState",
+          "value": "Added",
+          "type": "enum"
+        }
+      ],
+      "events": [
+        {
+          "label": "Entity added to context",
+          "kind": "success"
+        },
+        {
+          "label": "INSERT scheduled",
+          "kind": "info"
+        }
+      ]
+    },
+    {
+      "id": "deleted-state",
+      "title": "Mark an Entity for Deletion",
+      "activeNode": "deleted",
+      "explanation": "Calling Remove on a tracked entity marks it Deleted. EF Core generates a DELETE command during SaveChanges. Removing an entity that is Added can instead detach it because it has not yet been inserted.",
+      "code": "_context.Products.Remove(product);\n\n          var state = _context.Entry(product).State;\n\n          // Deleted",
+      "activeLines": [
+        1,
+        3,
+        5
+      ],
+      "output": "Product marked for deletion\nState: Deleted",
+      "variables": [
+        {
+          "name": "product.Id",
+          "value": "101",
+          "type": "int"
+        },
+        {
+          "name": "EntityState",
+          "value": "Deleted",
+          "type": "enum"
+        },
+        {
+          "name": "pendingCommand",
+          "value": "DELETE",
+          "type": "string"
+        }
+      ],
+      "events": [
+        {
+          "label": "Entity marked Deleted",
+          "kind": "warning"
+        },
+        {
+          "label": "DELETE scheduled",
+          "kind": "info"
+        }
+      ]
+    },
+    {
+      "id": "save-states",
+      "title": "Save Changes to Database",
+      "activeNode": "save",
+      "explanation": "SaveChanges examines tracked entries and generates the required INSERT, UPDATE, and DELETE commands. After a successful save, inserted and modified entities normally become Unchanged, while deleted entries are detached.",
+      "code": "await _context.SaveChangesAsync();\n\n          // Added    → Unchanged\n          // Modified → Unchanged\n          // Deleted  → Detached",
+      "activeLines": [
+        1,
+        3,
+        4,
+        5
+      ],
+      "output": "INSERT / UPDATE / DELETE commands executed\nChanges committed successfully",
+      "variables": [
+        {
+          "name": "addedAfterSave",
+          "value": "Unchanged",
+          "type": "EntityState"
+        },
+        {
+          "name": "modifiedAfterSave",
+          "value": "Unchanged",
+          "type": "EntityState"
+        },
+        {
+          "name": "deletedAfterSave",
+          "value": "Detached",
+          "type": "EntityState"
+        }
+      ],
+      "events": [
+        {
+          "label": "Database commands executed",
+          "kind": "success"
+        },
+        {
+          "label": "Entity states updated",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "database-result",
+      "title": "Database Reflects the Changes",
+      "activeNode": "database",
+      "explanation": "After a successful SaveChanges operation, the database reflects the persisted changes. The DbContext continues tracking entities that remain in the context, but the unit of work should generally be kept short.",
+      "code": "var products = await _context.Products\n              .AsNoTracking()\n              .ToListAsync();\n\n          // Read persisted database values",
+      "activeLines": [
+        1,
+        2,
+        3,
+        5
+      ],
+      "output": "Database state updated\nNew product: Keyboard\nUpdated product: Price 80000",
+      "variables": [
+        {
+          "name": "databaseStatus",
+          "value": "Synchronized",
+          "type": "string"
+        },
+        {
+          "name": "trackingMode",
+          "value": "NoTracking",
+          "type": "string"
+        }
+      ],
+      "events": [
+        {
+          "label": "Persisted data verified",
+          "kind": "success"
+        },
+        {
+          "label": "Tracking lifecycle completed",
+          "kind": "success"
+        }
+      ]
+    }
+  ]
+}

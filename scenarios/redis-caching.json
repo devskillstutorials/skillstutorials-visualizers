@@ -1,0 +1,285 @@
+{
+  "id": "redis-caching",
+  "category": "Distributed Systems and Resilience",
+  "posterTheme": "theme-red",
+  "badge": "INTERACTIVE",
+  "title": "Redis Caching",
+  "shortTitle": "Redis Caching",
+  "summary": "Trace a cache-aside read, Redis cache hit and miss, database fallback, cache population, expiration and invalidation.",
+  "nodes": [
+    {
+      "id": "client",
+      "label": "API Request",
+      "description": "Requests data"
+    },
+    {
+      "id": "service",
+      "label": "Application Service",
+      "description": "Checks cache"
+    },
+    {
+      "id": "redis",
+      "label": "Redis Cache",
+      "description": "Stores cached value"
+    },
+    {
+      "id": "database",
+      "label": "Database",
+      "description": "Source of truth"
+    },
+    {
+      "id": "populate",
+      "label": "Cache Population",
+      "description": "Writes value with TTL"
+    },
+    {
+      "id": "response",
+      "label": "API Response",
+      "description": "Returns data"
+    }
+  ],
+  "steps": [
+    {
+      "id": "request",
+      "title": "Client requests product data",
+      "activeNode": "client",
+      "explanation": "The client requests a product. The application uses a cache-aside strategy to reduce repeated database reads.",
+      "code": "GET /api/products/42",
+      "activeLines": [
+        1
+      ],
+      "output": "Product request received",
+      "variables": [
+        {
+          "name": "ProductId",
+          "value": "42",
+          "type": "int"
+        },
+        {
+          "name": "CacheStrategy",
+          "value": "Cache-aside",
+          "type": "pattern"
+        }
+      ],
+      "events": [
+        {
+          "label": "Client requests product data",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "lookup",
+      "title": "Application checks Redis cache",
+      "activeNode": "service",
+      "explanation": "The application builds a stable cache key and asks Redis for the value before querying the database.",
+      "code": "string key = $\"product:{id}\";\nvar cached = await redis.GetStringAsync(key);",
+      "activeLines": [
+        1,
+        2
+      ],
+      "output": "Cache lookup performed",
+      "variables": [
+        {
+          "name": "CacheKey",
+          "value": "product:42",
+          "type": "string"
+        },
+        {
+          "name": "CacheValue",
+          "value": "null",
+          "type": "cache result"
+        }
+      ],
+      "events": [
+        {
+          "label": "Application checks Redis cache",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "miss",
+      "title": "Cache miss triggers database lookup",
+      "activeNode": "redis",
+      "explanation": "A cache miss means the requested key is absent or expired. The application continues to the source of truth.",
+      "code": "if (cached is null)\n{\n    // Load from database on cache miss.\n}",
+      "activeLines": [
+        1,
+        2,
+        3
+      ],
+      "output": "Cache miss detected",
+      "variables": [
+        {
+          "name": "CacheHit",
+          "value": "false",
+          "type": "bool"
+        },
+        {
+          "name": "Fallback",
+          "value": "Database",
+          "type": "source"
+        }
+      ],
+      "events": [
+        {
+          "label": "Cache miss triggers database lookup",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "database",
+      "title": "Database loads the product",
+      "activeNode": "database",
+      "explanation": "The application retrieves the product from the database. Cache-aside keeps the database authoritative and uses Redis as an acceleration layer.",
+      "code": "var product = await db.Products\n    .AsNoTracking()\n    .SingleOrDefaultAsync(x => x.Id == id);",
+      "activeLines": [
+        1,
+        2,
+        3
+      ],
+      "output": "Product loaded from database",
+      "variables": [
+        {
+          "name": "ProductId",
+          "value": "42",
+          "type": "int"
+        },
+        {
+          "name": "Source",
+          "value": "Database",
+          "type": "origin"
+        }
+      ],
+      "events": [
+        {
+          "label": "Database loads the product",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "populate",
+      "title": "Application stores result in Redis with expiration",
+      "activeNode": "populate",
+      "explanation": "After a successful database read, the application serializes and stores the value in Redis with a time-to-live to limit stale entries.",
+      "code": "var json = JsonSerializer.Serialize(product);\nawait redis.SetStringAsync(\n    key, json,\n    new DistributedCacheEntryOptions\n    {\n        AbsoluteExpirationRelativeToNow =\n            TimeSpan.FromMinutes(5)\n    });",
+      "activeLines": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7
+      ],
+      "output": "Cache populated with 5-minute TTL",
+      "variables": [
+        {
+          "name": "TTL",
+          "value": "5 minutes",
+          "type": "duration"
+        },
+        {
+          "name": "CacheKey",
+          "value": "product:42",
+          "type": "string"
+        }
+      ],
+      "events": [
+        {
+          "label": "Application stores result in Redis with expiration",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "hit",
+      "title": "Next request can be served from cache",
+      "activeNode": "redis",
+      "explanation": "A subsequent request can retrieve the cached value and avoid a database round trip while the key remains valid.",
+      "code": "var cachedJson = await redis.GetStringAsync(key);\nvar product = cachedJson is null\n    ? null\n    : JsonSerializer.Deserialize<ProductDto>(cachedJson);",
+      "activeLines": [
+        1,
+        2,
+        3,
+        4
+      ],
+      "output": "Cache hit returns product",
+      "variables": [
+        {
+          "name": "CacheHit",
+          "value": "true",
+          "type": "bool"
+        },
+        {
+          "name": "DatabaseRead",
+          "value": "Skipped",
+          "type": "state"
+        }
+      ],
+      "events": [
+        {
+          "label": "Next request can be served from cache",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "respond",
+      "title": "Return the product to the caller",
+      "activeNode": "response",
+      "explanation": "The API returns the same response shape whether the data came from Redis or the database.",
+      "code": "return product is null ? Results.NotFound() : Results.Ok(product);",
+      "output": "200 OK with product",
+      "variables": [
+        {
+          "name": "StatusCode",
+          "value": "200",
+          "type": "HTTP"
+        }
+      ],
+      "events": [
+        {
+          "label": "Response returned",
+          "kind": "success"
+        }
+      ],
+      "activeLines": [
+        1
+      ]
+    },
+    {
+      "id": "invalidate",
+      "title": "Update path invalidates or refreshes cached data",
+      "activeNode": "redis",
+      "explanation": "When data changes, the application should invalidate or update related cache keys. Invalidation strategy must account for concurrent updates and stale-read tolerance.",
+      "code": "await db.SaveChangesAsync(ct);\nawait redis.RemoveAsync($\"product:{id}\", ct);",
+      "activeLines": [
+        1,
+        2
+      ],
+      "output": "Cache key invalidated after update",
+      "variables": [
+        {
+          "name": "Invalidation",
+          "value": "product:42",
+          "type": "key"
+        },
+        {
+          "name": "NextRead",
+          "value": "Reloads source data",
+          "type": "behavior"
+        }
+      ],
+      "events": [
+        {
+          "label": "Update path invalidates or refreshes cached data",
+          "kind": "success"
+        }
+      ]
+    }
+  ]
+}

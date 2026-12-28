@@ -1,0 +1,396 @@
+{
+  "id": "authentication-authorization",
+  "category": "ASP.NET Core Security",
+  "posterTheme": "theme-violet",
+  "badge": "INTERACTIVE",
+  "title": "Authentication and Authorization Flow",
+  "shortTitle": "Authentication & Authorization",
+  "summary": "Trace how ASP.NET Core authenticates a user, creates a ClaimsPrincipal, evaluates authorization policies, and grants or denies access to a protected endpoint.",
+  "nodes": [
+    {
+      "id": "client",
+      "label": "HTTP Client",
+      "description": "Sends protected request"
+    },
+    {
+      "id": "server",
+      "label": "Kestrel",
+      "description": "Accepts HTTP request"
+    },
+    {
+      "id": "middleware",
+      "label": "Middleware",
+      "description": "Processes request pipeline"
+    },
+    {
+      "id": "routing",
+      "label": "Endpoint Routing",
+      "description": "Selects protected endpoint"
+    },
+    {
+      "id": "authentication",
+      "label": "Authentication",
+      "description": "Identifies the caller"
+    },
+    {
+      "id": "principal",
+      "label": "ClaimsPrincipal",
+      "description": "Represents authenticated user"
+    },
+    {
+      "id": "authorization",
+      "label": "Authorization",
+      "description": "Evaluates access requirements"
+    },
+    {
+      "id": "policy",
+      "label": "Authorization Policy",
+      "description": "Checks roles and claims"
+    },
+    {
+      "id": "controller",
+      "label": "Controller Action",
+      "description": "Executes protected operation"
+    },
+    {
+      "id": "response",
+      "label": "HTTP Response",
+      "description": "Returns result to client"
+    }
+  ],
+  "steps": [
+    {
+      "id": "request",
+      "title": "Client requests a protected resource",
+      "activeNode": "client",
+      "explanation": "The client requests a protected API endpoint and supplies its authentication credentials, such as a Bearer token.",
+      "code": "GET /api/admin/dashboard HTTP/1.1\nHost: localhost:5001\nAuthorization: Bearer <access-token>",
+      "activeLines": [
+        1,
+        2,
+        3
+      ],
+      "output": "Request: GET /api/admin/dashboard\nCredentials supplied",
+      "variables": [
+        {
+          "name": "Method",
+          "value": "GET",
+          "type": "string"
+        },
+        {
+          "name": "Path",
+          "value": "/api/admin/dashboard",
+          "type": "PathString"
+        },
+        {
+          "name": "Credentials",
+          "value": "Bearer token",
+          "type": "header"
+        }
+      ],
+      "events": [
+        {
+          "label": "Client creates protected request",
+          "kind": "info"
+        },
+        {
+          "label": "Credentials attached",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "kestrel",
+      "title": "Kestrel receives the request",
+      "activeNode": "server",
+      "explanation": "Kestrel accepts the HTTP connection and makes the request available through HttpContext.",
+      "code": "HttpContext context = /* created by Kestrel */;\nvar request = context.Request;\nvar response = context.Response;",
+      "activeLines": [
+        1,
+        2,
+        3
+      ],
+      "output": "HTTP request accepted\nHttpContext available",
+      "variables": [
+        {
+          "name": "HttpContext",
+          "value": "Active",
+          "type": "HttpContext"
+        },
+        {
+          "name": "Request.Path",
+          "value": "/api/admin/dashboard",
+          "type": "PathString"
+        }
+      ],
+      "events": [
+        {
+          "label": "Kestrel accepts request",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "middleware",
+      "title": "Authentication pipeline begins",
+      "activeNode": "middleware",
+      "explanation": "The request enters the configured middleware pipeline. Authentication and authorization middleware must be placed in the appropriate order.",
+      "code": "app.UseRouting();\napp.UseAuthentication();\napp.UseAuthorization();\napp.MapControllers();",
+      "activeLines": [
+        1,
+        2,
+        3,
+        4
+      ],
+      "output": "Middleware pipeline active",
+      "variables": [
+        {
+          "name": "AuthenticationMiddleware",
+          "value": "Registered",
+          "type": "middleware"
+        },
+        {
+          "name": "AuthorizationMiddleware",
+          "value": "Registered",
+          "type": "middleware"
+        }
+      ],
+      "events": [
+        {
+          "label": "Request enters security pipeline",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "routing",
+      "title": "Endpoint routing selects the endpoint",
+      "activeNode": "routing",
+      "explanation": "Endpoint routing matches the incoming path to the protected controller action and its authorization metadata.",
+      "code": "[Authorize(Policy = \"AdminOnly\")]\n[HttpGet(\"api/admin/dashboard\")]\npublic IActionResult Dashboard()\n{\n    return Ok(\"Admin dashboard\");\n}",
+      "activeLines": [
+        1,
+        2,
+        3
+      ],
+      "output": "Endpoint selected: Dashboard\nPolicy: AdminOnly",
+      "variables": [
+        {
+          "name": "Endpoint",
+          "value": "Dashboard",
+          "type": "Endpoint"
+        },
+        {
+          "name": "Policy",
+          "value": "AdminOnly",
+          "type": "string"
+        }
+      ],
+      "events": [
+        {
+          "label": "Protected endpoint selected",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "authentication",
+      "title": "Authentication identifies the caller",
+      "activeNode": "authentication",
+      "explanation": "The configured authentication handler processes the credentials. With JWT Bearer authentication, it validates the token and attempts to establish the caller's identity.",
+      "code": "app.UseAuthentication();\n\nvar isAuthenticated =\n    HttpContext.User.Identity?.IsAuthenticated;",
+      "activeLines": [
+        1,
+        3,
+        4
+      ],
+      "output": "Authentication handler executed\nIdentity evaluated",
+      "variables": [
+        {
+          "name": "AuthenticationScheme",
+          "value": "Bearer",
+          "type": "string"
+        },
+        {
+          "name": "IsAuthenticated",
+          "value": "true",
+          "type": "bool"
+        }
+      ],
+      "events": [
+        {
+          "label": "Authentication handler executed",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "principal",
+      "title": "ClaimsPrincipal represents the user",
+      "activeNode": "principal",
+      "explanation": "After successful authentication, the handler provides a ClaimsPrincipal containing the authenticated identity and its claims.",
+      "code": "var user = HttpContext.User;\n\nvar userId = user.FindFirst(\n    ClaimTypes.NameIdentifier)?.Value;\n\nvar role = user.FindFirst(\n    ClaimTypes.Role)?.Value;",
+      "activeLines": [
+        1,
+        3,
+        4,
+        6,
+        7
+      ],
+      "output": "ClaimsPrincipal established\nUser identity available",
+      "variables": [
+        {
+          "name": "UserId",
+          "value": "101",
+          "type": "claim"
+        },
+        {
+          "name": "Role",
+          "value": "Admin",
+          "type": "claim"
+        },
+        {
+          "name": "Identity.IsAuthenticated",
+          "value": "true",
+          "type": "bool"
+        }
+      ],
+      "events": [
+        {
+          "label": "Authenticated identity established",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "authorization",
+      "title": "Authorization middleware evaluates access",
+      "activeNode": "authorization",
+      "explanation": "Authorization middleware evaluates the endpoint's authorization requirements using the authenticated principal.",
+      "code": "app.UseAuthorization();\n\n// Authorization evaluates endpoint metadata\n// and the current ClaimsPrincipal.",
+      "activeLines": [
+        1,
+        3,
+        4
+      ],
+      "output": "Authorization requirements evaluated",
+      "variables": [
+        {
+          "name": "User.Identity.IsAuthenticated",
+          "value": "true",
+          "type": "bool"
+        },
+        {
+          "name": "AuthorizationRequired",
+          "value": "true",
+          "type": "bool"
+        }
+      ],
+      "events": [
+        {
+          "label": "Authorization evaluation started",
+          "kind": "info"
+        }
+      ]
+    },
+    {
+      "id": "policy",
+      "title": "Authorization policy checks requirements",
+      "activeNode": "policy",
+      "explanation": "The AdminOnly policy checks whether the authenticated user has the required Admin role. If requirements are not satisfied, access is denied.",
+      "code": "builder.Services.AddAuthorization(options =>\n{\n    options.AddPolicy(\"AdminOnly\", policy =>\n        policy.RequireRole(\"Admin\"));\n});",
+      "activeLines": [
+        1,
+        3,
+        4
+      ],
+      "output": "Policy: AdminOnly\nRequirement: Role = Admin\nResult: Succeeded",
+      "variables": [
+        {
+          "name": "RequiredRole",
+          "value": "Admin",
+          "type": "string"
+        },
+        {
+          "name": "UserRole",
+          "value": "Admin",
+          "type": "claim"
+        },
+        {
+          "name": "PolicyResult",
+          "value": "Succeeded",
+          "type": "AuthorizationResult"
+        }
+      ],
+      "events": [
+        {
+          "label": "Role requirement satisfied",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "controller",
+      "title": "Protected controller action executes",
+      "activeNode": "controller",
+      "explanation": "Because authentication and authorization succeeded, the request continues to the controller action.",
+      "code": "[Authorize(Policy = \"AdminOnly\")]\npublic IActionResult Dashboard()\n{\n    return Ok(new\n    {\n        Message = \"Welcome Admin\"\n    });\n}",
+      "activeLines": [
+        1,
+        2,
+        4,
+        5
+      ],
+      "output": "Dashboard action executed\nAccess granted",
+      "variables": [
+        {
+          "name": "Action",
+          "value": "Dashboard",
+          "type": "method"
+        },
+        {
+          "name": "Access",
+          "value": "Granted",
+          "type": "result"
+        }
+      ],
+      "events": [
+        {
+          "label": "Protected action executed",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "response",
+      "title": "Successful response reaches the client",
+      "activeNode": "response",
+      "explanation": "The endpoint returns the dashboard result. The response travels back through the middleware pipeline.",
+      "code": "HTTP/1.1 200 OK\nContent-Type: application/json\n\n{\"message\":\"Welcome Admin\"}",
+      "activeLines": [
+        1,
+        2,
+        4
+      ],
+      "output": "HTTP/1.1 200 OK\nAccess granted",
+      "variables": [
+        {
+          "name": "StatusCode",
+          "value": "200",
+          "type": "int"
+        },
+        {
+          "name": "Authorization",
+          "value": "Succeeded",
+          "type": "result"
+        }
+      ],
+      "events": [
+        {
+          "label": "Client receives successful response",
+          "kind": "success"
+        }
+      ]
+    }
+  ]
+}

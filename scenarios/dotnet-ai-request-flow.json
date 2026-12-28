@@ -1,0 +1,196 @@
+{
+  "id": "dotnet-ai-request-flow",
+  "category": ".NET & AI Integration",
+  "posterTheme": "theme-cyan",
+  "badge": "INTERACTIVE",
+  "title": "AI-Powered .NET Request & Orchestration Flow",
+  "shortTitle": ".NET AI Request Flow",
+  "summary": "Trace an ASP.NET Core endpoint from incoming prompt request and DI service resolution through chat client invocation, token/telemetry logging, and response mapping.",
+  "nodes": [
+    {
+      "id": "endpoint",
+      "label": "Minimal API / Controller",
+      "description": "Receives user prompt and cancellation token"
+    },
+    {
+      "id": "di",
+      "label": "DI & Chat Client",
+      "description": "Resolves scoped services and IChatClient"
+    },
+    {
+      "id": "context",
+      "label": "Prompt & History",
+      "description": "Builds system rules, context, and chat messages"
+    },
+    {
+      "id": "model",
+      "label": "LLM Provider",
+      "description": "Executes model completion asynchronously"
+    },
+    {
+      "id": "response",
+      "label": "DTO & Telemetry",
+      "description": "Logs usage/latency and returns API response"
+    }
+  ],
+  "steps": [
+    {
+      "id": "dnai-in",
+      "title": "Endpoint receives prompt and CancellationToken",
+      "activeNode": "endpoint",
+      "explanation": "An ASP.NET Core endpoint accepts the user's request payload, validates basic input, and passes RequestAborted down as CancellationToken.",
+      "code": "app.MapPost(\"/api/assistant/ask\", async (\n    AskRequest req,\n    AssistantService service,\n    CancellationToken ct) =>\n{\n    var res = await service.AskAsync(req.Prompt, ct);\n    return Results.Ok(res);\n});",
+      "activeLines": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "output": "POST /api/assistant/ask received\nCancellationToken wired",
+      "variables": [
+        {
+          "name": "Route",
+          "value": "/api/assistant/ask",
+          "type": "string"
+        },
+        {
+          "name": "CancellationToken",
+          "value": "Linked to RequestAborted",
+          "type": "CancellationToken"
+        }
+      ],
+      "events": [
+        {
+          "label": "API request entered .NET pipeline",
+          "kind": "info"
+        }
+      ]
+    },
+    {
+      "id": "dnai-di",
+      "title": "Resolve scoped services and chat client via DI",
+      "activeNode": "di",
+      "explanation": "ASP.NET Core constructs the service within the request scope and injects the configured chat client abstraction along with application dependencies.",
+      "code": "public sealed class AssistantService(\n    IChatClient chatClient,\n    ILogger<AssistantService> logger)\n{",
+      "activeLines": [
+        1,
+        2,
+        3,
+        4
+      ],
+      "output": "IChatClient and ILogger resolved in request scope",
+      "variables": [
+        {
+          "name": "ChatClient",
+          "value": "IChatClient",
+          "type": "service"
+        },
+        {
+          "name": "Scope",
+          "value": "Per-Request",
+          "type": "ServiceLifetime"
+        }
+      ],
+      "events": [
+        {
+          "label": "DI dependencies resolved",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "dnai-ctx",
+      "title": "Assemble system instructions and chat messages",
+      "activeNode": "context",
+      "explanation": "Combine system instructions, recent conversation history, and the current user message into a typed list of ChatMessage objects.",
+      "code": "List<ChatMessage> messages =\n[\n    new(ChatRole.System, \"You are a concise .NET technical assistant.\"),\n    new(ChatRole.User, prompt)\n];",
+      "activeLines": [
+        1,
+        2,
+        3,
+        4
+      ],
+      "output": "Prepared 2 ChatMessage items for completion",
+      "variables": [
+        {
+          "name": "MessageCount",
+          "value": "2",
+          "type": "int"
+        },
+        {
+          "name": "SystemRole",
+          "value": "Configured",
+          "type": "bool"
+        }
+      ],
+      "events": [
+        {
+          "label": "Chat messages assembled",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "dnai-model",
+      "title": "Invoke the model asynchronously",
+      "activeNode": "model",
+      "explanation": "Await GetResponseAsync with ChatOptions (such as temperature and max output tokens) while honoring the CancellationToken.",
+      "code": "var options = new ChatOptions { Temperature = 0.2f, MaxOutputTokens = 600 };\nvar response = await chatClient.GetResponseAsync(messages, options, ct);",
+      "activeLines": [
+        1,
+        2
+      ],
+      "output": "Model completion finished\nText received from provider",
+      "variables": [
+        {
+          "name": "Temperature",
+          "value": "0.2",
+          "type": "float"
+        },
+        {
+          "name": "MaxOutputTokens",
+          "value": "600",
+          "type": "int"
+        }
+      ],
+      "events": [
+        {
+          "label": "LLM response received",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "dnai-out",
+      "title": "Record telemetry and return typed DTO",
+      "activeNode": "response",
+      "explanation": "Log token usage and model ID without leaking raw internal exceptions, then return a clean response DTO to the client.",
+      "code": "logger.LogInformation(\"AI tokens used: {Tokens}\", response.Usage?.TotalTokenCount ?? 0);\nreturn new AskResponse(response.Text ?? string.Empty);",
+      "activeLines": [
+        1,
+        2
+      ],
+      "output": "HTTP 200 OK returned with AskResponse DTO",
+      "variables": [
+        {
+          "name": "StatusCode",
+          "value": "200",
+          "type": "int"
+        },
+        {
+          "name": "ResponseType",
+          "value": "AskResponse",
+          "type": "record"
+        }
+      ],
+      "events": [
+        {
+          "label": "Response mapped and returned",
+          "kind": "success"
+        }
+      ]
+    }
+  ]
+}

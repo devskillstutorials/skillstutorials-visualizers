@@ -1,0 +1,414 @@
+{
+  "id": "sql-execution-plans",
+  "category": "SQL Server",
+  "posterTheme": "theme-violet",
+  "badge": "INTERACTIVE",
+  "title": "SQL Server Execution Plans",
+  "shortTitle": "Execution Plans",
+  "summary": "Learn how to read SQL Server execution plans, understand physical operators, compare estimated and actual rows, and identify performance bottlenecks.",
+  "nodes": [
+    {
+      "id": "query",
+      "label": "SQL Query",
+      "description": "Defines the requested database operation."
+    },
+    {
+      "id": "optimizer",
+      "label": "Query Optimizer",
+      "description": "Selects a plan based on estimated costs."
+    },
+    {
+      "id": "plan",
+      "label": "Execution Plan",
+      "description": "Represents the selected query strategy."
+    },
+    {
+      "id": "scan",
+      "label": "Scan Operator",
+      "description": "Reads rows from a table or index."
+    },
+    {
+      "id": "seek",
+      "label": "Seek Operator",
+      "description": "Navigates to qualifying index keys."
+    },
+    {
+      "id": "join",
+      "label": "Join Operator",
+      "description": "Combines rows from multiple inputs."
+    },
+    {
+      "id": "sort",
+      "label": "Sort Operator",
+      "description": "Orders rows when required."
+    },
+    {
+      "id": "metrics",
+      "label": "Runtime Metrics",
+      "description": "Compares estimates with actual execution."
+    },
+    {
+      "id": "tuning",
+      "label": "Query Tuning",
+      "description": "Uses plan evidence to improve performance."
+    }
+  ],
+  "steps": [
+    {
+      "id": "write-query",
+      "title": "Start with a SQL Query",
+      "activeNode": "query",
+      "explanation": "An execution plan explains how SQL Server intends to retrieve or modify data for a statement. Query analysis begins with a representative SQL statement and realistic parameter values.",
+      "code": "SELECT p.ProductId, p.ProductName\n          FROM Products p\n          WHERE p.Price > 10000\n          ORDER BY p.ProductName;",
+      "activeLines": [
+        1,
+        2,
+        3,
+        4
+      ],
+      "output": "Query submitted\nFilter: Price > 10000\nSort: ProductName",
+      "variables": [
+        {
+          "name": "table",
+          "value": "Products",
+          "type": "string"
+        },
+        {
+          "name": "filter",
+          "value": "Price > 10000",
+          "type": "string"
+        },
+        {
+          "name": "sort",
+          "value": "ProductName",
+          "type": "string"
+        }
+      ],
+      "events": [
+        {
+          "label": "Query defined",
+          "kind": "success"
+        },
+        {
+          "label": "Plan analysis requested",
+          "kind": "info"
+        }
+      ]
+    },
+    {
+      "id": "optimizer-plan",
+      "title": "Optimizer Builds a Plan",
+      "activeNode": "optimizer",
+      "explanation": "The optimizer estimates cardinalities and costs for candidate strategies using metadata and statistics. It chooses a plan that it estimates will be efficient for the query and compilation context.",
+      "code": "SET SHOWPLAN_XML ON;\n          GO\n\n          SELECT ProductId, ProductName\n          FROM Products\n          WHERE Price > 10000;\n          GO\n\n          SET SHOWPLAN_XML OFF;",
+      "activeLines": [
+        1,
+        4,
+        5,
+        6
+      ],
+      "output": "Estimated execution plan requested\nQuery execution: Not performed in SHOWPLAN mode",
+      "variables": [
+        {
+          "name": "planType",
+          "value": "Estimated",
+          "type": "string"
+        },
+        {
+          "name": "optimizer",
+          "value": "Cost-based",
+          "type": "string"
+        }
+      ],
+      "events": [
+        {
+          "label": "Estimated plan generated",
+          "kind": "success"
+        },
+        {
+          "label": "Statement not executed",
+          "kind": "info"
+        }
+      ]
+    },
+    {
+      "id": "read-plan",
+      "title": "Read the Execution Plan",
+      "activeNode": "plan",
+      "explanation": "The graphical plan shows operators and data flow. In SQL Server graphical plans, data generally flows from right to left and bottom to top. Operator properties provide details such as estimated rows, costs, predicates, and object access.",
+      "code": "-- Example conceptual plan\n\n          SELECT\n             |\n             v\n          Sort\n             |\n             v\n          Index Scan\n             |\n             v\n          Products",
+      "activeLines": [
+        1,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9
+      ],
+      "output": "Plan operators identified\nIndex Scan → Sort → SELECT",
+      "variables": [
+        {
+          "name": "operatorCount",
+          "value": "3",
+          "type": "int"
+        },
+        {
+          "name": "dataFlow",
+          "value": "Bottom-up in diagram",
+          "type": "string"
+        }
+      ],
+      "events": [
+        {
+          "label": "Plan diagram inspected",
+          "kind": "success"
+        },
+        {
+          "label": "Operator properties available",
+          "kind": "info"
+        }
+      ]
+    },
+    {
+      "id": "scan-operator",
+      "title": "Understand Scan Operators",
+      "activeNode": "scan",
+      "explanation": "A Table Scan reads a heap, while an Index Scan reads an index structure. A scan can be a reasonable and efficient choice when many rows are needed; its presence alone does not prove a performance problem.",
+      "code": "SELECT *\n          FROM Products\n          WHERE Price > 10000;\n\n          // Possible operator:\n          // Clustered Index Scan",
+      "activeLines": [
+        1,
+        2,
+        3,
+        5,
+        6
+      ],
+      "output": "Possible access operator:\nClustered Index Scan",
+      "variables": [
+        {
+          "name": "operator",
+          "value": "Clustered Index Scan",
+          "type": "string"
+        },
+        {
+          "name": "interpretation",
+          "value": "Review rows and cost",
+          "type": "string"
+        }
+      ],
+      "events": [
+        {
+          "label": "Scan operator identified",
+          "kind": "success"
+        },
+        {
+          "label": "Selectivity reviewed",
+          "kind": "info"
+        }
+      ]
+    },
+    {
+      "id": "seek-operator",
+      "title": "Understand Seek Operators",
+      "activeNode": "seek",
+      "explanation": "An Index Seek navigates through an index to a key or range. Inspect the seek predicate and any residual predicate to understand how much data is accessed and filtered.",
+      "code": "SELECT ProductId, ProductName\n          FROM Products\n          WHERE ProductId = 101;\n\n          // Possible operator:\n          // Clustered Index Seek",
+      "activeLines": [
+        1,
+        2,
+        3,
+        5,
+        6
+      ],
+      "output": "Possible access operator:\nClustered Index Seek",
+      "variables": [
+        {
+          "name": "operator",
+          "value": "Clustered Index Seek",
+          "type": "string"
+        },
+        {
+          "name": "seekPredicate",
+          "value": "ProductId = 101",
+          "type": "string"
+        }
+      ],
+      "events": [
+        {
+          "label": "Seek operator identified",
+          "kind": "success"
+        },
+        {
+          "label": "Seek predicate inspected",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "join-operator",
+      "title": "Understand Join Operators",
+      "activeNode": "join",
+      "explanation": "Execution plans can use Nested Loops, Hash Match, or Merge Join operators. The optimizer chooses a physical algorithm based on estimated row counts, available indexes, ordering, and cost.",
+      "code": "SELECT e.Name, d.DepartmentName\n          FROM Employees e\n          INNER JOIN Departments d\n              ON e.DepartmentId = d.DepartmentId;\n\n          // Possible physical operators:\n          // Nested Loops\n          // Hash Match\n          // Merge Join",
+      "activeLines": [
+        1,
+        2,
+        3,
+        4,
+        6,
+        7,
+        8
+      ],
+      "output": "Join operator inspected\nPhysical strategy: Optimizer selected",
+      "variables": [
+        {
+          "name": "logicalJoin",
+          "value": "INNER JOIN",
+          "type": "string"
+        },
+        {
+          "name": "physicalJoin",
+          "value": "Plan dependent",
+          "type": "string"
+        }
+      ],
+      "events": [
+        {
+          "label": "Join operator identified",
+          "kind": "success"
+        },
+        {
+          "label": "Join inputs reviewed",
+          "kind": "info"
+        }
+      ]
+    },
+    {
+      "id": "sort-operator",
+      "title": "Understand Sort Operators",
+      "activeNode": "sort",
+      "explanation": "A Sort operator orders rows when the required ordering is not already available from an access path. Sorting can require memory and may spill to tempdb if its memory grant is insufficient.",
+      "code": "SELECT ProductId, ProductName\n          FROM Products\n          ORDER BY ProductName;\n\n          // Possible plan:\n          // Sort\n          //   |\n          // Index Scan",
+      "activeLines": [
+        1,
+        2,
+        3,
+        5,
+        6,
+        7,
+        8
+      ],
+      "output": "Sort operator identified\nOrdering: ProductName",
+      "variables": [
+        {
+          "name": "sortColumn",
+          "value": "ProductName",
+          "type": "string"
+        },
+        {
+          "name": "memoryGrant",
+          "value": "Inspect plan properties",
+          "type": "string"
+        },
+        {
+          "name": "spill",
+          "value": "Check runtime warnings",
+          "type": "string"
+        }
+      ],
+      "events": [
+        {
+          "label": "Sort operation inspected",
+          "kind": "success"
+        },
+        {
+          "label": "Memory and spill warnings reviewed",
+          "kind": "info"
+        }
+      ]
+    },
+    {
+      "id": "actual-metrics",
+      "title": "Compare Estimated and Actual Rows",
+      "activeNode": "metrics",
+      "explanation": "An actual execution plan includes runtime information. Large differences between estimated and actual row counts can indicate stale or insufficient statistics, parameter sensitivity, or query estimation challenges.",
+      "code": "SET STATISTICS IO ON;\n          SET STATISTICS TIME ON;\n\n          SELECT ProductId, ProductName\n          FROM Products\n          WHERE Price > 10000;\n\n          SET STATISTICS IO OFF;\n          SET STATISTICS TIME OFF;",
+      "activeLines": [
+        1,
+        2,
+        4,
+        5,
+        8
+      ],
+      "output": "Logical reads: Inspect Messages\nCPU time: Inspect Messages\nElapsed time: Inspect Messages",
+      "variables": [
+        {
+          "name": "estimatedRows",
+          "value": "Plan estimate",
+          "type": "string"
+        },
+        {
+          "name": "actualRows",
+          "value": "Runtime value",
+          "type": "string"
+        },
+        {
+          "name": "metrics",
+          "value": "IO and TIME enabled",
+          "type": "string"
+        }
+      ],
+      "events": [
+        {
+          "label": "Runtime metrics collected",
+          "kind": "success"
+        },
+        {
+          "label": "Estimate comparison available",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "tune-query",
+      "title": "Tune Based on Plan Evidence",
+      "activeNode": "tuning",
+      "explanation": "Use actual plan evidence to decide whether a query needs a better index, more selective filtering, a narrower projection, updated statistics, or a different query shape. Validate every change by measuring the workload again.",
+      "code": "-- Example covering index\n          CREATE INDEX IX_Products_Price\n          ON Products(Price)\n          INCLUDE (ProductId, ProductName);\n\n          -- Re-run and compare the actual plan",
+      "activeLines": [
+        1,
+        2,
+        3
+      ],
+      "output": "Index candidate created\nRe-run query and compare plan and IO",
+      "variables": [
+        {
+          "name": "indexKey",
+          "value": "Price",
+          "type": "string"
+        },
+        {
+          "name": "includedColumns",
+          "value": "ProductId, ProductName",
+          "type": "string"
+        },
+        {
+          "name": "validation",
+          "value": "Benchmark required",
+          "type": "string"
+        }
+      ],
+      "events": [
+        {
+          "label": "Tuning candidate identified",
+          "kind": "success"
+        },
+        {
+          "label": "Performance comparison required",
+          "kind": "info"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,227 @@
+{
+  "id": "dotnet-stack-vs-heap",
+  "category": "C# and .NET Internals",
+  "posterTheme": "theme-purple",
+  "badge": "INTERACTIVE",
+  "title": "Stack vs Heap",
+  "shortTitle": "Stack vs Heap",
+  "summary": "Trace method calls, local values, references and heap objects to understand .NET execution memory.",
+  "nodes": [
+    {
+      "id": "caller",
+      "label": "Caller",
+      "description": "Invokes a method"
+    },
+    {
+      "id": "frame",
+      "label": "Stack Frame",
+      "description": "Tracks an active call"
+    },
+    {
+      "id": "locals",
+      "label": "Local Values",
+      "description": "Stores method data"
+    },
+    {
+      "id": "heap",
+      "label": "Managed Heap",
+      "description": "Stores managed objects"
+    },
+    {
+      "id": "reference",
+      "label": "Object Reference",
+      "description": "Points to an object"
+    },
+    {
+      "id": "return",
+      "label": "Method Return",
+      "description": "Unwinds the call"
+    }
+  ],
+  "steps": [
+    {
+      "id": "invoke",
+      "title": "Caller invokes a method",
+      "activeNode": "caller",
+      "explanation": "A method call begins a new execution context. The runtime tracks active calls; JIT optimizations mean the physical representation is not always a simple stack-frame picture.",
+      "code": "static void Main()\n{\n    CalculateTotal();\n}",
+      "activeLines": [
+        1,
+        2,
+        3
+      ],
+      "output": "CalculateTotal invoked",
+      "variables": [
+        {
+          "name": "CurrentMethod",
+          "value": "Main → CalculateTotal",
+          "type": "call flow"
+        }
+      ],
+      "events": [
+        {
+          "label": "Method call started",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "frame",
+      "title": "Active method call has execution state",
+      "activeNode": "frame",
+      "explanation": "The call stack represents active method calls and their execution state. Returning from a method unwinds that call from the active execution path.",
+      "code": "static int CalculateTotal(int price, int tax)\n{\n    return price + tax;\n}",
+      "activeLines": [
+        1,
+        2,
+        3
+      ],
+      "output": "CalculateTotal is active",
+      "variables": [
+        {
+          "name": "price",
+          "value": "100",
+          "type": "int parameter"
+        },
+        {
+          "name": "tax",
+          "value": "10",
+          "type": "int parameter"
+        }
+      ],
+      "events": [
+        {
+          "label": "Call state illustrated",
+          "kind": "info"
+        }
+      ]
+    },
+    {
+      "id": "locals",
+      "title": "Method uses local values",
+      "activeNode": "locals",
+      "explanation": "Value-type locals may be held in registers or stack locations depending on JIT decisions and context. It is incorrect to assume every value type always lives on the stack.",
+      "code": "static void Calculate()\n{\n    int quantity = 3;\n    decimal price = 19.99m;\n}",
+      "activeLines": [
+        1,
+        2,
+        3,
+        4
+      ],
+      "output": "Local values initialized",
+      "variables": [
+        {
+          "name": "quantity",
+          "value": "3",
+          "type": "int"
+        },
+        {
+          "name": "price",
+          "value": "19.99",
+          "type": "decimal"
+        }
+      ],
+      "events": [
+        {
+          "label": "Local values inspected",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "heap-object",
+      "title": "Class instance is allocated on managed heap",
+      "activeNode": "heap",
+      "explanation": "A typical class instance is allocated on the managed heap. A local variable can hold a reference to that object; the reference and object are conceptually distinct.",
+      "code": "Customer customer = new Customer\n{\n    Name = \"Ava\"\n};",
+      "activeLines": [
+        1,
+        2,
+        3,
+        4
+      ],
+      "output": "Customer object allocated",
+      "variables": [
+        {
+          "name": "customer",
+          "value": "Object reference",
+          "type": "Customer"
+        },
+        {
+          "name": "Object.Name",
+          "value": "Ava",
+          "type": "string"
+        }
+      ],
+      "events": [
+        {
+          "label": "Reference-type instance created",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "copy-reference",
+      "title": "Copying a reference does not clone the object",
+      "activeNode": "reference",
+      "explanation": "Assigning one class variable to another copies the reference. Both variables can refer to the same instance, so a mutation through one reference is visible through the other.",
+      "code": "Customer first = new() { Name = \"Ava\" };\nCustomer second = first;\nsecond.Name = \"Mia\";\nConsole.WriteLine(first.Name);",
+      "activeLines": [
+        1,
+        2,
+        3,
+        4
+      ],
+      "output": "Mia",
+      "variables": [
+        {
+          "name": "first",
+          "value": "Same object reference",
+          "type": "Customer"
+        },
+        {
+          "name": "second",
+          "value": "Same object reference",
+          "type": "Customer"
+        }
+      ],
+      "events": [
+        {
+          "label": "Shared object mutation demonstrated",
+          "kind": "info"
+        }
+      ]
+    },
+    {
+      "id": "return",
+      "title": "Method returns while reachable heap objects remain alive",
+      "activeNode": "return",
+      "explanation": "When a method returns, its active call ends. A heap object remains alive while reachable through another live reference, such as a caller variable or static field.",
+      "code": "static Customer Create() => new(\"Ava\");\n\nCustomer saved = Create();\nConsole.WriteLine(saved.Name);",
+      "activeLines": [
+        1,
+        3,
+        4
+      ],
+      "output": "Ava",
+      "variables": [
+        {
+          "name": "Method",
+          "value": "Returned",
+          "type": "state"
+        },
+        {
+          "name": "saved",
+          "value": "Live reference",
+          "type": "Customer"
+        }
+      ],
+      "events": [
+        {
+          "label": "Returned object remains accessible",
+          "kind": "success"
+        }
+      ]
+    }
+  ]
+}

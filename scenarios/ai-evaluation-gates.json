@@ -1,0 +1,196 @@
+{
+  "id": "ai-evaluation-gates",
+  "category": "AI Lifecycle (Generic)",
+  "posterTheme": "theme-emerald",
+  "badge": "INTERACTIVE",
+  "title": "AI Evaluation & Quality Gates",
+  "shortTitle": "AI Evaluation Gates",
+  "summary": "Prevent silent quality regressions with deterministic assertions, rubric/LLM-as-a-judge scorers, golden datasets, and automated release gates.",
+  "nodes": [
+    {
+      "id": "dataset",
+      "label": "Golden Dataset",
+      "description": "Curated inputs, expected facts, and edge cases"
+    },
+    {
+      "id": "deterministic",
+      "label": "Deterministic Checks",
+      "description": "Validates JSON, status codes, latency, and regex"
+    },
+    {
+      "id": "semantic",
+      "label": "Groundedness & Relevance",
+      "description": "Scores faithfulness to sources and answer fit"
+    },
+    {
+      "id": "comparison",
+      "label": "Baseline Comparison",
+      "description": "Compares candidate scores against current prod"
+    },
+    {
+      "id": "gate",
+      "label": "Release Quality Gate",
+      "description": "Blocks or approves deployment in CI/CD"
+    }
+  ],
+  "steps": [
+    {
+      "id": "eval-dataset",
+      "title": "Maintain a representative golden dataset",
+      "activeNode": "dataset",
+      "explanation": "Include happy-path queries, tricky edge cases, unanswerable questions, and real production failures with expected behavior.",
+      "code": "golden_set:\n  id: support_eval_v5\n  cases: 120\n  slices: [happy_path, edge_case, out_of_scope, adversarial]",
+      "activeLines": [
+        1,
+        2,
+        3,
+        4
+      ],
+      "output": "Loaded 120 test cases across 4 slices",
+      "variables": [
+        {
+          "name": "TotalCases",
+          "value": "120",
+          "type": "int"
+        },
+        {
+          "name": "Slices",
+          "value": "4",
+          "type": "int"
+        }
+      ],
+      "events": [
+        {
+          "label": "Golden dataset loaded",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "eval-det",
+      "title": "Run fast deterministic assertions first",
+      "activeNode": "deterministic",
+      "explanation": "Check structural contracts—such as valid JSON schema, required fields, forbidden strings, and response time—before running slower semantic graders.",
+      "code": "assert valid_json(output)\nassert \"confidence\" in output\nassert latency_ms < 2000",
+      "activeLines": [
+        1,
+        2,
+        3
+      ],
+      "output": "Deterministic checks: 118/120 passed immediately",
+      "variables": [
+        {
+          "name": "SchemaValid",
+          "value": "true",
+          "type": "bool"
+        },
+        {
+          "name": "MaxLatencyMs",
+          "value": "2000",
+          "type": "int"
+        }
+      ],
+      "events": [
+        {
+          "label": "Deterministic assertions executed",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "eval-sem",
+      "title": "Score groundedness, correctness, and relevance",
+      "activeNode": "semantic",
+      "explanation": "Evaluate whether the response accurately answers the user's intent and stays faithful to provided context without fabricating claims.",
+      "code": "scores = evaluate_semantic(\n  question=case.input,\n  context=case.context,\n  answer=output,\n  metrics=[\"groundedness\", \"answer_relevancy\"]\n)",
+      "activeLines": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "output": "Groundedness: 0.92 | Relevancy: 0.90",
+      "variables": [
+        {
+          "name": "Groundedness",
+          "value": "0.92",
+          "type": "float"
+        },
+        {
+          "name": "AnswerRelevancy",
+          "value": "0.90",
+          "type": "float"
+        }
+      ],
+      "events": [
+        {
+          "label": "Semantic evaluation completed",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "eval-compare",
+      "title": "Compare candidate against current baseline",
+      "activeNode": "comparison",
+      "explanation": "Look at aggregate averages and slice-level deltas so a gain on normal queries does not hide a drop on edge cases or safety.",
+      "code": "delta_groundedness = +0.03\ndelta_edge_case_pass = -0.05  # Dropped on edge cases!",
+      "activeLines": [
+        1,
+        2
+      ],
+      "output": "Overall groundedness +0.03, but edge-case slice dropped 5%",
+      "variables": [
+        {
+          "name": "OverallDelta",
+          "value": "+0.03",
+          "type": "string"
+        },
+        {
+          "name": "EdgeCaseDelta",
+          "value": "-0.05",
+          "type": "string"
+        }
+      ],
+      "events": [
+        {
+          "label": "Baseline comparison generated",
+          "kind": "info"
+        }
+      ]
+    },
+    {
+      "id": "eval-gate",
+      "title": "Enforce pass/fail threshold in CI/CD",
+      "activeNode": "gate",
+      "explanation": "Automate release gating so any metric falling below its minimum floor fails the pipeline and prevents a degraded release.",
+      "code": "if scores.groundedness < 0.85 or delta_edge_case_pass < -0.02:\n  block_release(\"Quality gate failed on edge cases\")\nelse:\n  approve_release()",
+      "activeLines": [
+        1,
+        2,
+        3,
+        4
+      ],
+      "output": "Release gate evaluated\nAction: Block promotion until edge cases fixed",
+      "variables": [
+        {
+          "name": "GateDecision",
+          "value": "Blocked",
+          "type": "string"
+        },
+        {
+          "name": "MinGroundedness",
+          "value": "0.85",
+          "type": "float"
+        }
+      ],
+      "events": [
+        {
+          "label": "Release gate enforced",
+          "kind": "warning"
+        }
+      ]
+    }
+  ]
+}

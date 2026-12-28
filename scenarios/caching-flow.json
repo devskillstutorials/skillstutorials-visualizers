@@ -1,0 +1,425 @@
+{
+  "id": "caching-flow",
+  "category": "ASP.NET Core Performance",
+  "posterTheme": "theme-green",
+  "badge": "INTERACTIVE",
+  "title": "In-Memory and Distributed Caching Flow",
+  "shortTitle": "Caching: In-Memory & Distributed",
+  "summary": "Follow a product request through application cache lookup, memory cache, distributed cache, database fallback, cache population and expiration.",
+  "nodes": [
+    {
+      "id": "client",
+      "label": "API Client",
+      "description": "Requests product"
+    },
+    {
+      "id": "controller",
+      "label": "Controller",
+      "description": "Receives request"
+    },
+    {
+      "id": "service",
+      "label": "Application Service",
+      "description": "Coordinates data access"
+    },
+    {
+      "id": "cache",
+      "label": "Cache Abstraction",
+      "description": "Checks cached data"
+    },
+    {
+      "id": "lookup",
+      "label": "Cache Lookup",
+      "description": "Searches cache"
+    },
+    {
+      "id": "hit",
+      "label": "Cache Hit",
+      "description": "Returns cached value"
+    },
+    {
+      "id": "miss",
+      "label": "Cache Miss",
+      "description": "No cached value"
+    },
+    {
+      "id": "distributed",
+      "label": "Redis / Distributed Cache",
+      "description": "Checks shared cache"
+    },
+    {
+      "id": "database",
+      "label": "Database",
+      "description": "Loads source data"
+    },
+    {
+      "id": "population",
+      "label": "Cache Population",
+      "description": "Stores result"
+    },
+    {
+      "id": "response",
+      "label": "API Response",
+      "description": "Returns product"
+    }
+  ],
+  "steps": [
+    {
+      "id": "client-request",
+      "title": "Client requests product data",
+      "activeNode": "client",
+      "explanation": "The client requests product information from the API.",
+      "code": "GET /api/products/42 HTTP/1.1\nHost: localhost:5001",
+      "activeLines": [
+        1,
+        2
+      ],
+      "output": "Product request received",
+      "variables": [
+        {
+          "name": "ProductId",
+          "value": "42",
+          "type": "int"
+        },
+        {
+          "name": "Path",
+          "value": "/api/products/42",
+          "type": "PathString"
+        }
+      ],
+      "events": [
+        {
+          "label": "Product request sent",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "controller",
+      "title": "Controller receives request",
+      "activeNode": "controller",
+      "explanation": "The API controller receives the route parameter and delegates data retrieval to the application service.",
+      "code": "[HttpGet(\"{id:int}\")]\npublic async Task<IActionResult> Get(int id)\n{\n    var product = await _service.GetAsync(id);\n    return Ok(product);\n}",
+      "activeLines": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "output": "Controller invokes application service",
+      "variables": [
+        {
+          "name": "ProductId",
+          "value": "42",
+          "type": "int"
+        },
+        {
+          "name": "Service",
+          "value": "ProductService",
+          "type": "class"
+        }
+      ],
+      "events": [
+        {
+          "label": "Controller action invoked",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "service",
+      "title": "Application service checks data availability",
+      "activeNode": "service",
+      "explanation": "The service coordinates cache access and database retrieval so that repeated requests can avoid unnecessary database queries.",
+      "code": "public async Task<ProductDto?> GetAsync(int id)\n{\n    var cacheKey = $\"product:{id}\";\n    // Cache lookup begins\n}",
+      "activeLines": [
+        1,
+        2,
+        3,
+        4
+      ],
+      "output": "Cache lookup prepared\nKey: product:42",
+      "variables": [
+        {
+          "name": "CacheKey",
+          "value": "product:42",
+          "type": "string"
+        },
+        {
+          "name": "ProductId",
+          "value": "42",
+          "type": "int"
+        }
+      ],
+      "events": [
+        {
+          "label": "Service prepares cache lookup",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "cache-abstraction",
+      "title": "Cache abstraction is accessed",
+      "activeNode": "cache",
+      "explanation": "The service uses IMemoryCache as a fast per-instance first level and IDistributedCache as a shared second level.",
+      "code": "public ProductService(\n    IMemoryCache memoryCache,\n    IDistributedCache distributedCache)\n{\n    _memoryCache = memoryCache;\n    _distributedCache = distributedCache;\n}",
+      "activeLines": [
+        1,
+        2,
+        3,
+        5,
+        6
+      ],
+      "output": "Cache abstraction invoked",
+      "variables": [
+        {
+          "name": "CacheProvider",
+          "value": "Configured provider",
+          "type": "service"
+        },
+        {
+          "name": "CacheKey",
+          "value": "product:42",
+          "type": "string"
+        }
+      ],
+      "events": [
+        {
+          "label": "Cache provider accessed",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "cache-lookup",
+      "title": "Cache performs lookup",
+      "activeNode": "lookup",
+      "explanation": "The configured cache provider searches for the requested key and determines whether a usable cached value exists.",
+      "code": "bool found = _memoryCache.TryGetValue(\n    \"product:42\", out ProductDto? cachedProduct);",
+      "activeLines": [
+        1,
+        2
+      ],
+      "output": "Cache lookup completed\nResult: Miss",
+      "variables": [
+        {
+          "name": "CacheKey",
+          "value": "product:42",
+          "type": "string"
+        },
+        {
+          "name": "CacheFound",
+          "value": "false",
+          "type": "bool"
+        }
+      ],
+      "events": [
+        {
+          "label": "Cache miss detected",
+          "kind": "info"
+        }
+      ]
+    },
+    {
+      "id": "cache-hit",
+      "title": "Cache hit returns cached data",
+      "activeNode": "hit",
+      "explanation": "When the requested value exists and is not expired, the service can return it without querying the database.",
+      "code": "if (_memoryCache.TryGetValue(\"product:42\", out ProductDto? cachedProduct))\n{\n    return cachedProduct;\n}",
+      "activeLines": [
+        1,
+        3
+      ],
+      "output": "Cache hit\nProduct returned from cache",
+      "variables": [
+        {
+          "name": "CacheFound",
+          "value": "true",
+          "type": "bool"
+        },
+        {
+          "name": "DatabaseQueryExecuted",
+          "value": "false",
+          "type": "bool"
+        }
+      ],
+      "events": [
+        {
+          "label": "Cached product returned",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "cache-miss",
+      "title": "Cache miss triggers fallback",
+      "activeNode": "miss",
+      "explanation": "When the value is not present in the first cache provider, the application continues to its configured fallback path. In this scenario, a distributed cache is checked before the database.",
+      "code": "if (!found)\n{\n    // Continue to the distributed cache,\n    // then the database\n}",
+      "activeLines": [
+        1
+      ],
+      "output": "Cache miss\nFallback required",
+      "variables": [
+        {
+          "name": "CacheFound",
+          "value": "false",
+          "type": "bool"
+        },
+        {
+          "name": "Fallback",
+          "value": "Distributed cache",
+          "type": "state"
+        }
+      ],
+      "events": [
+        {
+          "label": "Cache miss fallback started",
+          "kind": "info"
+        }
+      ]
+    },
+    {
+      "id": "distributed-cache",
+      "title": "Distributed cache is checked",
+      "activeNode": "distributed",
+      "explanation": "The application checks a shared distributed cache such as Redis. A distributed cache can share cached values between multiple application instances.",
+      "code": "var bytes = await _distributedCache.GetAsync(\n    \"product:42\",\n    cancellationToken);\n\nif (bytes is not null)\n{\n    // Deserialize cached value\n}",
+      "activeLines": [
+        1,
+        2,
+        3,
+        5,
+        6
+      ],
+      "output": "Redis lookup completed\nResult: Miss",
+      "variables": [
+        {
+          "name": "Provider",
+          "value": "Redis",
+          "type": "distributed cache"
+        },
+        {
+          "name": "Key",
+          "value": "product:42",
+          "type": "string"
+        },
+        {
+          "name": "CacheFound",
+          "value": "false",
+          "type": "bool"
+        }
+      ],
+      "events": [
+        {
+          "label": "Distributed cache miss",
+          "kind": "info"
+        }
+      ]
+    },
+    {
+      "id": "database",
+      "title": "Database retrieves product",
+      "activeNode": "database",
+      "explanation": "After the cache lookup misses, the application retrieves the product from its source database.",
+      "code": "var product = await _dbContext.Products\n    .Where(p => p.Id == id)\n    .Select(p => new ProductDto { Id = p.Id, Name = p.Name })\n    .FirstOrDefaultAsync(cancellationToken);",
+      "activeLines": [
+        1,
+        2,
+        3,
+        4
+      ],
+      "output": "Database query executed\nProduct found",
+      "variables": [
+        {
+          "name": "ProductId",
+          "value": "42",
+          "type": "int"
+        },
+        {
+          "name": "Product.Name",
+          "value": "Mechanical Keyboard",
+          "type": "string"
+        }
+      ],
+      "events": [
+        {
+          "label": "Database returned product",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "cache-population",
+      "title": "Application populates cache",
+      "activeNode": "population",
+      "explanation": "The application serializes the retrieved product and stores it in the cache with a configured expiration policy.",
+      "code": "var bytes = JsonSerializer.SerializeToUtf8Bytes(product);\nawait _distributedCache.SetAsync(\"product:42\", bytes,\n    new DistributedCacheEntryOptions\n    {\n        AbsoluteExpirationRelativeToNow = TimeSpan.FromMinutes(10)\n    }, cancellationToken);\n_memoryCache.Set(\"product:42\", product, TimeSpan.FromMinutes(1));",
+      "activeLines": [
+        1,
+        2,
+        3,
+        5,
+        6,
+        7
+      ],
+      "output": "Stored in distributed cache (10 min) and memory cache (1 min)",
+      "variables": [
+        {
+          "name": "CacheKey",
+          "value": "product:42",
+          "type": "string"
+        },
+        {
+          "name": "Expiration",
+          "value": "10 minutes",
+          "type": "TimeSpan"
+        },
+        {
+          "name": "CachePopulated",
+          "value": "true",
+          "type": "bool"
+        }
+      ],
+      "events": [
+        {
+          "label": "Cache entry stored",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "api-response",
+      "title": "API returns product response",
+      "activeNode": "response",
+      "explanation": "The application service returns the product to the controller, which serializes it into the API response.",
+      "code": "HTTP/1.1 200 OK\nContent-Type: application/json\n\n{\"id\":42,\"name\":\"Mechanical Keyboard\"}",
+      "activeLines": [
+        1,
+        2,
+        4
+      ],
+      "output": "HTTP 200 OK\nProduct returned",
+      "variables": [
+        {
+          "name": "StatusCode",
+          "value": "200",
+          "type": "int"
+        },
+        {
+          "name": "ProductSource",
+          "value": "Database then cache",
+          "type": "state"
+        }
+      ],
+      "events": [
+        {
+          "label": "Product response delivered",
+          "kind": "success"
+        }
+      ]
+    }
+  ]
+}

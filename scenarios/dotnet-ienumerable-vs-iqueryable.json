@@ -1,0 +1,264 @@
+{
+  "id": "dotnet-ienumerable-vs-iqueryable",
+  "category": "C# and .NET Internals",
+  "posterTheme": "theme-teal",
+  "badge": "INTERACTIVE",
+  "title": "IEnumerable vs IQueryable",
+  "shortTitle": "IEnumerable vs IQueryable",
+  "summary": "Compare in-memory iteration with IQueryable expression trees, query providers and database-side execution.",
+  "nodes": [
+    {
+      "id": "source",
+      "label": "Data Source",
+      "description": "Provides records"
+    },
+    {
+      "id": "enumerable",
+      "label": "IEnumerable",
+      "description": "Represents an iterable sequence"
+    },
+    {
+      "id": "queryable",
+      "label": "IQueryable",
+      "description": "Represents provider-backed query"
+    },
+    {
+      "id": "expression",
+      "label": "Expression Tree",
+      "description": "Describes query operations"
+    },
+    {
+      "id": "provider",
+      "label": "Query Provider",
+      "description": "Translates supported expressions"
+    },
+    {
+      "id": "database",
+      "label": "Database",
+      "description": "Executes translated query"
+    },
+    {
+      "id": "result",
+      "label": "Results",
+      "description": "Returns matching records"
+    }
+  ],
+  "steps": [
+    {
+      "id": "source",
+      "title": "Application obtains a query source",
+      "activeNode": "source",
+      "explanation": "A DbSet<T> from EF Core is an IQueryable<T> source. It can compose a query without immediately retrieving all rows.",
+      "code": "IQueryable<Product> products =\n    dbContext.Products;",
+      "activeLines": [
+        1,
+        2
+      ],
+      "output": "DbSet<Product> query source obtained",
+      "variables": [
+        {
+          "name": "SourceType",
+          "value": "DbSet<Product>",
+          "type": "EF Core"
+        },
+        {
+          "name": "Executed",
+          "value": "false",
+          "type": "bool"
+        }
+      ],
+      "events": [
+        {
+          "label": "Data source obtained",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "enumerable",
+      "title": "IEnumerable represents iteration over values",
+      "activeNode": "enumerable",
+      "explanation": "IEnumerable<T> exposes an enumerator. LINQ-to-Objects operators run in the application process as values are enumerated. AsEnumerable changes subsequent operator binding but does not itself materialize data.",
+      "code": "IEnumerable<Product> sequence =\n    products.AsEnumerable();\nvar filtered = sequence.Where(p => p.Price > 100);",
+      "activeLines": [
+        1,
+        2,
+        3
+      ],
+      "output": "Enumerable pipeline defined",
+      "variables": [
+        {
+          "name": "SequenceType",
+          "value": "IEnumerable<Product>",
+          "type": "interface"
+        },
+        {
+          "name": "Execution",
+          "value": "In-process during enumeration",
+          "type": "model"
+        }
+      ],
+      "events": [
+        {
+          "label": "Enumerable path selected",
+          "kind": "info"
+        }
+      ]
+    },
+    {
+      "id": "queryable",
+      "title": "IQueryable represents a provider-backed query",
+      "activeNode": "queryable",
+      "explanation": "IQueryable<T> combines an expression tree with an IQueryProvider. Query operators can extend the expression rather than immediately executing it.",
+      "code": "IQueryable<Product> query =\n    dbContext.Products\n        .Where(p => p.Price > 100);",
+      "activeLines": [
+        1,
+        2,
+        3
+      ],
+      "output": "Provider-backed query composed",
+      "variables": [
+        {
+          "name": "QueryType",
+          "value": "IQueryable<Product>",
+          "type": "interface"
+        },
+        {
+          "name": "Executed",
+          "value": "false",
+          "type": "bool"
+        }
+      ],
+      "events": [
+        {
+          "label": "Queryable expression composed",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "expression",
+      "title": "Expression tree describes the predicate",
+      "activeNode": "expression",
+      "explanation": "The lambda is represented as an expression tree for IQueryable. A provider can inspect and translate supported nodes; it cannot translate arbitrary C# code automatically.",
+      "code": "Expression<Func<Product, bool>> predicate =\n    p => p.Price > 100;\nvar query = dbContext.Products.Where(predicate);",
+      "activeLines": [
+        1,
+        2,
+        3
+      ],
+      "output": "Expression tree represents Price > 100",
+      "variables": [
+        {
+          "name": "Expression",
+          "value": "p => p.Price > 100",
+          "type": "Expression<Func<Product,bool>>"
+        },
+        {
+          "name": "Provider",
+          "value": "EF Core",
+          "type": "IQueryProvider"
+        }
+      ],
+      "events": [
+        {
+          "label": "Expression tree prepared",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "provider",
+      "title": "Provider translates supported expression",
+      "activeNode": "provider",
+      "explanation": "At execution time, EF Core translates supported expression nodes into a database command. Translation depends on the provider and expression shape.",
+      "code": "var query = dbContext.Products\n    .Where(p => p.Price > 100);\nstring sql = query.ToQueryString();",
+      "activeLines": [
+        1,
+        2,
+        3
+      ],
+      "output": "SQL representation inspected",
+      "variables": [
+        {
+          "name": "Predicate",
+          "value": "Price > 100",
+          "type": "SQL condition"
+        },
+        {
+          "name": "Executed",
+          "value": "ToQueryString does not execute query",
+          "type": "note"
+        }
+      ],
+      "events": [
+        {
+          "label": "Query translation inspected",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "database",
+      "title": "Enumeration sends query to the database",
+      "activeNode": "database",
+      "explanation": "ToListAsync or enumeration executes the provider query. A translatable filter can run on the database before records are returned.",
+      "code": "List<Product> results = await dbContext.Products\n    .Where(p => p.Price > 100)\n    .ToListAsync();",
+      "activeLines": [
+        1,
+        2,
+        3
+      ],
+      "output": "Database returned matching products",
+      "variables": [
+        {
+          "name": "Execution",
+          "value": "Database command executed",
+          "type": "operation"
+        },
+        {
+          "name": "Results",
+          "value": "Materialized",
+          "type": "List<Product>"
+        }
+      ],
+      "events": [
+        {
+          "label": "Database query completed",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "result",
+      "title": "Choose the interface based on execution boundary",
+      "activeNode": "result",
+      "explanation": "Use IQueryable while composing provider-translatable queries; use IEnumerable for in-memory processing. ToListAsync materializes results into a collection.",
+      "code": "var query = dbContext.Products\n    .Where(p => p.Price > 100);\nvar results = await query.ToListAsync();",
+      "activeLines": [
+        1,
+        2,
+        3
+      ],
+      "output": "Provider filtering occurs before materialization",
+      "variables": [
+        {
+          "name": "Before",
+          "value": "IQueryable<Product>",
+          "type": "query"
+        },
+        {
+          "name": "After",
+          "value": "List<Product>",
+          "type": "collection"
+        }
+      ],
+      "events": [
+        {
+          "label": "Execution boundary identified",
+          "kind": "success"
+        }
+      ]
+    }
+  ]
+}

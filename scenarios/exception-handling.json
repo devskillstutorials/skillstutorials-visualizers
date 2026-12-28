@@ -1,0 +1,413 @@
+{
+  "id": "exception-handling",
+  "category": "ASP.NET Core Pipeline",
+  "posterTheme": "theme-rose",
+  "badge": "INTERACTIVE",
+  "title": "Exception Handling Middleware Flow",
+  "shortTitle": "Exception Handling",
+  "summary": "Trace an exception from a controller and service through the call stack to centralized exception handling middleware and a standardized ProblemDetails response.",
+  "nodes": [
+    {
+      "id": "client",
+      "label": "HTTP Client",
+      "description": "Sends request"
+    },
+    {
+      "id": "server",
+      "label": "Kestrel",
+      "description": "Accepts request"
+    },
+    {
+      "id": "exception-middleware",
+      "label": "Exception Middleware",
+      "description": "Wraps downstream pipeline"
+    },
+    {
+      "id": "routing",
+      "label": "Routing Middleware",
+      "description": "Selects endpoint"
+    },
+    {
+      "id": "controller",
+      "label": "Controller",
+      "description": "Calls service"
+    },
+    {
+      "id": "service",
+      "label": "Service Layer",
+      "description": "Executes business logic"
+    },
+    {
+      "id": "database",
+      "label": "Database Operation",
+      "description": "Performs data operation"
+    },
+    {
+      "id": "exception",
+      "label": "Exception Thrown",
+      "description": "Propagates exception"
+    },
+    {
+      "id": "handler",
+      "label": "Exception Handler",
+      "description": "Handles failure"
+    },
+    {
+      "id": "problem",
+      "label": "ProblemDetails",
+      "description": "Builds error response"
+    },
+    {
+      "id": "response",
+      "label": "HTTP Response",
+      "description": "Returns error to client"
+    }
+  ],
+  "steps": [
+    {
+      "id": "request",
+      "title": "Client sends API request",
+      "activeNode": "client",
+      "explanation": "The client requests a resource that will encounter a server-side failure during processing.",
+      "code": "GET /api/orders/42 HTTP/1.1\nHost: localhost:5001\nAccept: application/json",
+      "activeLines": [
+        1,
+        2,
+        3
+      ],
+      "output": "GET /api/orders/42",
+      "variables": [
+        {
+          "name": "Path",
+          "value": "/api/orders/42",
+          "type": "PathString"
+        },
+        {
+          "name": "Method",
+          "value": "GET",
+          "type": "string"
+        }
+      ],
+      "events": [
+        {
+          "label": "Client sends request",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "kestrel",
+      "title": "Kestrel accepts request",
+      "activeNode": "server",
+      "explanation": "Kestrel accepts the connection and creates the request context.",
+      "code": "HttpContext context = /* created by Kestrel */;\nvar request = context.Request;",
+      "activeLines": [
+        1,
+        2
+      ],
+      "output": "Request accepted\nHttpContext created",
+      "variables": [
+        {
+          "name": "HttpContext",
+          "value": "Active",
+          "type": "HttpContext"
+        }
+      ],
+      "events": [
+        {
+          "label": "Kestrel accepts request",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "exception-middleware",
+      "title": "Exception handling middleware wraps pipeline",
+      "activeNode": "exception-middleware",
+      "explanation": "Exception handling middleware is registered early enough to catch unhandled exceptions thrown by downstream middleware and endpoint execution.",
+      "code": "app.UseExceptionHandler();\napp.UseRouting();\napp.UseAuthentication();\napp.UseAuthorization();\napp.MapControllers();",
+      "activeLines": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "output": "Exception handling middleware active",
+      "variables": [
+        {
+          "name": "ExceptionHandler",
+          "value": "Registered",
+          "type": "middleware"
+        },
+        {
+          "name": "Pipeline",
+          "value": "Wrapped",
+          "type": "state"
+        }
+      ],
+      "events": [
+        {
+          "label": "Exception handler ready",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "routing",
+      "title": "Routing selects the order endpoint",
+      "activeNode": "routing",
+      "explanation": "Endpoint routing selects the order controller action and continues request execution.",
+      "code": "[HttpGet(\"{id:int}\")]\npublic async Task<IActionResult> Get(int id)\n{\n    var order = await _service.GetAsync(id);\n    return Ok(order);\n}",
+      "activeLines": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "output": "Endpoint selected: OrdersController.Get",
+      "variables": [
+        {
+          "name": "OrderId",
+          "value": "42",
+          "type": "int"
+        }
+      ],
+      "events": [
+        {
+          "label": "Order endpoint selected",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "controller",
+      "title": "Controller calls application service",
+      "activeNode": "controller",
+      "explanation": "The controller delegates the order retrieval operation to the service layer.",
+      "code": "public async Task<IActionResult> Get(int id)\n{\n    var order = await _orderService.GetAsync(id);\n    return Ok(order);\n}",
+      "activeLines": [
+        1,
+        2,
+        3,
+        4
+      ],
+      "output": "Controller action started\nService invoked",
+      "variables": [
+        {
+          "name": "OrderId",
+          "value": "42",
+          "type": "int"
+        },
+        {
+          "name": "Service",
+          "value": "OrderService",
+          "type": "class"
+        }
+      ],
+      "events": [
+        {
+          "label": "Service method invoked",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "service",
+      "title": "Service executes business operation",
+      "activeNode": "service",
+      "explanation": "The service performs its business operation and requests order data from the repository.",
+      "code": "public async Task<Order> GetAsync(int id)\n{\n    return await _repository.GetByIdAsync(id);\n}",
+      "activeLines": [
+        1,
+        2,
+        3
+      ],
+      "output": "Repository operation started",
+      "variables": [
+        {
+          "name": "OrderId",
+          "value": "42",
+          "type": "int"
+        },
+        {
+          "name": "Repository",
+          "value": "OrderRepository",
+          "type": "class"
+        }
+      ],
+      "events": [
+        {
+          "label": "Repository operation invoked",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "database",
+      "title": "Database operation fails",
+      "activeNode": "database",
+      "explanation": "The database operation encounters a simulated database connectivity failure. The exception is not handled locally and propagates up the call stack.",
+      "code": "public async Task<Order> GetByIdAsync(int id)\n{\n    // Simulated database failure\n    throw new TimeoutException(\n        \"Database operation timed out.\");\n}",
+      "activeLines": [
+        1,
+        2,
+        3,
+        4
+      ],
+      "output": "Database operation failed\nTimeoutException raised",
+      "variables": [
+        {
+          "name": "Database",
+          "value": "Unavailable",
+          "type": "state"
+        },
+        {
+          "name": "ExceptionType",
+          "value": "TimeoutException",
+          "type": "type"
+        }
+      ],
+      "events": [
+        {
+          "label": "Database timeout simulated",
+          "kind": "error"
+        }
+      ]
+    },
+    {
+      "id": "exception-thrown",
+      "title": "Exception propagates through call stack",
+      "activeNode": "exception",
+      "explanation": "The exception unwinds through the repository, service and controller because none of those layers handled it.",
+      "code": "Repository.GetByIdAsync()\n    -> OrderService.GetAsync()\n        -> OrdersController.Get()\n            -> Exception propagates",
+      "activeLines": [
+        1,
+        2,
+        3,
+        4
+      ],
+      "output": "Unhandled exception propagating\nTimeoutException",
+      "variables": [
+        {
+          "name": "Exception",
+          "value": "TimeoutException",
+          "type": "type"
+        },
+        {
+          "name": "HandledLocally",
+          "value": "false",
+          "type": "bool"
+        }
+      ],
+      "events": [
+        {
+          "label": "Exception propagates to middleware",
+          "kind": "error"
+        }
+      ]
+    },
+    {
+      "id": "exception-handler",
+      "title": "Exception middleware catches failure",
+      "activeNode": "handler",
+      "explanation": "The registered exception handling middleware catches the unhandled downstream exception and invokes the configured exception handling behavior.",
+      "code": "app.UseExceptionHandler();\n\n// Configured exception handler\n// receives the exception context.",
+      "activeLines": [
+        1,
+        3,
+        4
+      ],
+      "output": "Unhandled exception caught\nCentralized handling started",
+      "variables": [
+        {
+          "name": "ExceptionCaught",
+          "value": "true",
+          "type": "bool"
+        },
+        {
+          "name": "ExceptionType",
+          "value": "TimeoutException",
+          "type": "string"
+        }
+      ],
+      "events": [
+        {
+          "label": "Centralized exception handling invoked",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "problem-details",
+      "title": "ProblemDetails response is created",
+      "activeNode": "problem",
+      "explanation": "The configured exception handler logs the failure and produces a standardized ProblemDetails response without exposing sensitive exception details to the client.",
+      "code": "builder.Services.AddProblemDetails();\n\napp.UseExceptionHandler();\n\n// Exception handler writes a safe\n// ProblemDetails response.",
+      "activeLines": [
+        1,
+        3,
+        5,
+        6
+      ],
+      "output": "ProblemDetails created\nStatus: 500 Internal Server Error",
+      "variables": [
+        {
+          "name": "Status",
+          "value": "500",
+          "type": "int"
+        },
+        {
+          "name": "Title",
+          "value": "An error occurred",
+          "type": "string"
+        },
+        {
+          "name": "Detail",
+          "value": "Not exposed",
+          "type": "security"
+        }
+      ],
+      "events": [
+        {
+          "label": "Standardized error response prepared",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "error-response",
+      "title": "Error response reaches client",
+      "activeNode": "response",
+      "explanation": "The middleware returns the standardized error response to the client. Detailed stack traces remain server-side.",
+      "code": "HTTP/1.1 500 Internal Server Error\nContent-Type: application/problem+json\n\n{\n  \"status\": 500,\n  \"title\": \"An error occurred\"\n}",
+      "activeLines": [
+        1,
+        2,
+        4,
+        5,
+        6
+      ],
+      "output": "HTTP 500 Internal Server Error\nProblemDetails delivered",
+      "variables": [
+        {
+          "name": "StatusCode",
+          "value": "500",
+          "type": "int"
+        },
+        {
+          "name": "ContentType",
+          "value": "application/problem+json",
+          "type": "string"
+        }
+      ],
+      "events": [
+        {
+          "label": "Client receives error response",
+          "kind": "error"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,362 @@
+{
+  "id": "sql-clustered-nonclustered-indexes",
+  "category": "SQL Server",
+  "posterTheme": "theme-cyan",
+  "badge": "INTERACTIVE",
+  "title": "Clustered and Non-Clustered Indexes",
+  "shortTitle": "Index Structures",
+  "summary": "Visualize how clustered and non-clustered indexes organize data, use B-tree structures, locate rows, and affect database modifications.",
+  "nodes": [
+    {
+      "id": "table",
+      "label": "Base Table",
+      "description": "Stores the actual table rows."
+    },
+    {
+      "id": "clustered",
+      "label": "Clustered Index",
+      "description": "Defines the row organization of a clustered table."
+    },
+    {
+      "id": "root",
+      "label": "Root Page",
+      "description": "Starts the index traversal."
+    },
+    {
+      "id": "intermediate",
+      "label": "Intermediate Pages",
+      "description": "Direct traversal toward the target leaf page."
+    },
+    {
+      "id": "leaf",
+      "label": "Leaf Level",
+      "description": "Contains clustered rows or non-clustered index entries."
+    },
+    {
+      "id": "nonclustered",
+      "label": "Non-Clustered Index",
+      "description": "Stores index keys and row locators."
+    },
+    {
+      "id": "lookup",
+      "label": "Key Lookup",
+      "description": "Uses a clustered key to retrieve additional columns."
+    },
+    {
+      "id": "result",
+      "label": "Retrieved Rows",
+      "description": "Returns matching records to the query."
+    }
+  ],
+  "steps": [
+    {
+      "id": "table-structure",
+      "title": "Understand the Base Table",
+      "activeNode": "table",
+      "explanation": "A SQL Server table stores data in 8 KB pages. A table with a clustered index is organized as a B-tree whose leaf level contains the table rows. A heap has no clustered index and stores rows without clustered-key ordering.",
+      "code": "CREATE TABLE Products\n          (\n              ProductId INT NOT NULL,\n              ProductName NVARCHAR(100),\n              Price DECIMAL(10,2)\n          );",
+      "activeLines": [
+        1,
+        2,
+        4,
+        5,
+        6
+      ],
+      "output": "Products table created\nStorage organization: Heap until clustered index is created",
+      "variables": [
+        {
+          "name": "table",
+          "value": "Products",
+          "type": "Table"
+        },
+        {
+          "name": "storageType",
+          "value": "Heap",
+          "type": "string"
+        }
+      ],
+      "events": [
+        {
+          "label": "Base table created",
+          "kind": "success"
+        },
+        {
+          "label": "No clustered index yet",
+          "kind": "info"
+        }
+      ]
+    },
+    {
+      "id": "create-clustered",
+      "title": "Create a Clustered Index",
+      "activeNode": "clustered",
+      "explanation": "A clustered index organizes the table rows at its leaf level according to the clustered key. A table can have only one clustered index because its rows can have only one clustered leaf organization.",
+      "code": "CREATE CLUSTERED INDEX\n              IX_Products_ProductId\n          ON Products(ProductId);",
+      "activeLines": [
+        1,
+        2,
+        3
+      ],
+      "output": "Clustered index created\nKey: ProductId",
+      "variables": [
+        {
+          "name": "indexName",
+          "value": "IX_Products_ProductId",
+          "type": "string"
+        },
+        {
+          "name": "indexType",
+          "value": "Clustered",
+          "type": "string"
+        },
+        {
+          "name": "clusteredIndexesPerTable",
+          "value": "1 maximum",
+          "type": "string"
+        }
+      ],
+      "events": [
+        {
+          "label": "Clustered index created",
+          "kind": "success"
+        },
+        {
+          "label": "Table row organization established",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "root-page",
+      "title": "Start at the Root Page",
+      "activeNode": "root",
+      "explanation": "An index traversal begins at the root page. The root contains key ranges and pointers to lower levels of the B-tree.",
+      "code": "-- Conceptual clustered index\n\n          ROOT PAGE\n            Key range: 1 - 1000\n            Pointer: Intermediate Page A",
+      "activeLines": [
+        1,
+        3,
+        4,
+        5
+      ],
+      "output": "Root page inspected\nTarget ProductId: 101\nMatching key range located",
+      "variables": [
+        {
+          "name": "targetKey",
+          "value": "101",
+          "type": "int"
+        },
+        {
+          "name": "pageLevel",
+          "value": "Root",
+          "type": "string"
+        }
+      ],
+      "events": [
+        {
+          "label": "Root page read",
+          "kind": "success"
+        },
+        {
+          "label": "Child page selected",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "intermediate-page",
+      "title": "Traverse Intermediate Pages",
+      "activeNode": "intermediate",
+      "explanation": "Intermediate B-tree pages guide the traversal toward the correct leaf page. SQL Server follows page pointers and key ranges until it reaches the leaf level.",
+      "code": "ROOT\n            |\n            v\n          INTERMEDIATE PAGE\n            Key range: 101 - 500\n            |\n            v\n          LEAF PAGE",
+      "activeLines": [
+        1,
+        3,
+        4,
+        5,
+        6,
+        7
+      ],
+      "output": "Intermediate page accessed\nTarget key range found",
+      "variables": [
+        {
+          "name": "pageLevel",
+          "value": "Intermediate",
+          "type": "string"
+        },
+        {
+          "name": "targetKey",
+          "value": "101",
+          "type": "int"
+        }
+      ],
+      "events": [
+        {
+          "label": "Intermediate page read",
+          "kind": "success"
+        },
+        {
+          "label": "Leaf page identified",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "clustered-leaf",
+      "title": "Read the Clustered Index Leaf",
+      "activeNode": "leaf",
+      "explanation": "The clustered index leaf level contains the actual table rows. Once the matching key is located, SQL Server can retrieve the row data directly from the clustered index.",
+      "code": "-- Clustered leaf row\n\n          ProductId | ProductName | Price\n          --------------------------------\n          101       | Laptop      | 75000",
+      "activeLines": [
+        1,
+        3,
+        4
+      ],
+      "output": "Clustered leaf reached\nProduct 101 row retrieved",
+      "variables": [
+        {
+          "name": "productId",
+          "value": "101",
+          "type": "int"
+        },
+        {
+          "name": "productName",
+          "value": "Laptop",
+          "type": "string"
+        },
+        {
+          "name": "access",
+          "value": "Clustered leaf",
+          "type": "string"
+        }
+      ],
+      "events": [
+        {
+          "label": "Clustered leaf accessed",
+          "kind": "success"
+        },
+        {
+          "label": "Full row available",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "create-nonclustered",
+      "title": "Create a Non-Clustered Index",
+      "activeNode": "nonclustered",
+      "explanation": "A non-clustered index is a separate B-tree structure. Its leaf level stores index key values and row locators. On a clustered table, the row locator generally contains the clustered key; on a heap, it uses a RID.",
+      "code": "CREATE NONCLUSTERED INDEX\n              IX_Products_ProductName\n          ON Products(ProductName);",
+      "activeLines": [
+        1,
+        2,
+        3
+      ],
+      "output": "Non-clustered index created\nKey: ProductName",
+      "variables": [
+        {
+          "name": "indexName",
+          "value": "IX_Products_ProductName",
+          "type": "string"
+        },
+        {
+          "name": "indexType",
+          "value": "Non-Clustered",
+          "type": "string"
+        },
+        {
+          "name": "rowLocator",
+          "value": "Clustered key",
+          "type": "string"
+        }
+      ],
+      "events": [
+        {
+          "label": "Non-clustered index created",
+          "kind": "success"
+        },
+        {
+          "label": "Separate index structure available",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "key-lookup",
+      "title": "Perform a Key Lookup",
+      "activeNode": "lookup",
+      "explanation": "If a non-clustered index contains the search key but not every requested column, SQL Server may use a Key Lookup to fetch the remaining columns from the clustered index. Covering indexes can avoid this extra lookup.",
+      "code": "SELECT ProductName, Price\n          FROM Products\n          WHERE ProductName = 'Laptop';\n\n          // Non-clustered index may locate\n          // ProductName and clustered key\n          // Key Lookup can retrieve Price",
+      "activeLines": [
+        1,
+        2,
+        3,
+        5,
+        6,
+        7
+      ],
+      "output": "Non-clustered index finds Laptop\nClustered key locates full row\nPrice retrieved",
+      "variables": [
+        {
+          "name": "searchKey",
+          "value": "Laptop",
+          "type": "string"
+        },
+        {
+          "name": "lookupOperator",
+          "value": "Key Lookup",
+          "type": "string"
+        },
+        {
+          "name": "additionalColumn",
+          "value": "Price",
+          "type": "string"
+        }
+      ],
+      "events": [
+        {
+          "label": "Non-clustered index searched",
+          "kind": "success"
+        },
+        {
+          "label": "Key Lookup performed",
+          "kind": "info"
+        }
+      ]
+    },
+    {
+      "id": "return-index-results",
+      "title": "Return Retrieved Data",
+      "activeNode": "result",
+      "explanation": "SQL Server combines the index access and any required lookup to produce the requested columns. Index design should balance read performance against additional storage and write-maintenance costs.",
+      "code": "SELECT ProductName, Price\n          FROM Products\n          WHERE ProductName = 'Laptop';",
+      "activeLines": [
+        1,
+        2,
+        3
+      ],
+      "output": "ProductName: Laptop\nPrice: 75000\nIndex retrieval completed",
+      "variables": [
+        {
+          "name": "resultCount",
+          "value": "1",
+          "type": "int"
+        },
+        {
+          "name": "resultStatus",
+          "value": "Completed",
+          "type": "string"
+        }
+      ],
+      "events": [
+        {
+          "label": "Requested columns retrieved",
+          "kind": "success"
+        },
+        {
+          "label": "Index traversal completed",
+          "kind": "success"
+        }
+      ]
+    }
+  ]
+}

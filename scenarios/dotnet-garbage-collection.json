@@ -1,0 +1,260 @@
+{
+  "id": "dotnet-garbage-collection",
+  "category": "C# and .NET Internals",
+  "posterTheme": "theme-cyan",
+  "badge": "INTERACTIVE",
+  "title": "Garbage Collection",
+  "shortTitle": "Garbage Collection",
+  "summary": "Visualize managed allocation, GC roots, generations, collection, promotion and resource cleanup.",
+  "nodes": [
+    {
+      "id": "app",
+      "label": "Application",
+      "description": "Creates managed objects"
+    },
+    {
+      "id": "heap",
+      "label": "Managed Heap",
+      "description": "Stores managed objects"
+    },
+    {
+      "id": "roots",
+      "label": "GC Roots",
+      "description": "Identify reachable objects"
+    },
+    {
+      "id": "gen0",
+      "label": "Generation 0",
+      "description": "Tracks newly allocated objects"
+    },
+    {
+      "id": "collector",
+      "label": "Garbage Collector",
+      "description": "Reclaims unreachable objects"
+    },
+    {
+      "id": "promotion",
+      "label": "Promotion",
+      "description": "Moves surviving objects"
+    },
+    {
+      "id": "cleanup",
+      "label": "Resource Cleanup",
+      "description": "Handles deterministic disposal"
+    }
+  ],
+  "steps": [
+    {
+      "id": "allocate",
+      "title": "Application creates managed objects",
+      "activeNode": "app",
+      "explanation": "The application creates reference-type instances. The CLR manages their memory lifetime; application code does not manually free managed objects.",
+      "code": "var customer = new Customer(\"Ava\");\nvar order = new Order(501);",
+      "activeLines": [
+        1,
+        2
+      ],
+      "output": "Customer and Order objects created",
+      "variables": [
+        {
+          "name": "customer",
+          "value": "Customer instance",
+          "type": "reference"
+        },
+        {
+          "name": "order",
+          "value": "Order instance",
+          "type": "reference"
+        }
+      ],
+      "events": [
+        {
+          "label": "Managed objects created",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "heap-allocation",
+      "title": "CLR allocates memory on the managed heap",
+      "activeNode": "heap",
+      "explanation": "Typical class instances are allocated on the managed heap. Allocation is commonly fast because the runtime advances an allocation pointer when space is available.",
+      "code": "var customer = new Customer(\"Ava\");\n// Runtime reserves and initializes object memory.",
+      "activeLines": [
+        1,
+        2
+      ],
+      "output": "Managed heap allocation completed",
+      "variables": [
+        {
+          "name": "Allocation",
+          "value": "Successful",
+          "type": "runtime operation"
+        },
+        {
+          "name": "ObjectState",
+          "value": "Initialized",
+          "type": "state"
+        }
+      ],
+      "events": [
+        {
+          "label": "Heap allocation completed",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "generation-zero",
+      "title": "New objects normally begin in Generation 0",
+      "activeNode": "gen0",
+      "explanation": "Newly allocated short-lived objects are normally placed in Generation 0. The generational collector can collect young objects frequently.",
+      "code": "var first = new Customer(\"Ava\");\nvar second = new Customer(\"Noah\");\n// New objects normally start in Gen 0.",
+      "activeLines": [
+        1,
+        2,
+        3
+      ],
+      "output": "New objects tracked in Generation 0",
+      "variables": [
+        {
+          "name": "Generation(first)",
+          "value": "0",
+          "type": "int"
+        },
+        {
+          "name": "Generation(second)",
+          "value": "0",
+          "type": "int"
+        }
+      ],
+      "events": [
+        {
+          "label": "Objects assigned to Gen 0",
+          "kind": "info"
+        }
+      ]
+    },
+    {
+      "id": "reachability",
+      "title": "GC identifies objects reachable from roots",
+      "activeNode": "roots",
+      "explanation": "The collector starts from roots such as active references, static fields and handles. Objects reachable from these roots are considered live for that collection.",
+      "code": "var customer = new Customer(\"Ava\");\nGC.KeepAlive(customer);",
+      "activeLines": [
+        1,
+        2
+      ],
+      "output": "Customer remains reachable",
+      "variables": [
+        {
+          "name": "CustomerReachable",
+          "value": "true",
+          "type": "bool"
+        },
+        {
+          "name": "Root",
+          "value": "Live reference",
+          "type": "GC root"
+        }
+      ],
+      "events": [
+        {
+          "label": "Reachability evaluated",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "collect",
+      "title": "Unreachable objects become eligible for reclamation",
+      "activeNode": "collector",
+      "explanation": "During collection, objects that cannot be reached from roots are eligible for reclamation. Explicit GC.Collect calls are generally unnecessary and can hurt performance.",
+      "code": "var temporary = new Customer(\"Temp\");\ntemporary = null;\n// Object may be reclaimed by a future collection.",
+      "activeLines": [
+        1,
+        2,
+        3
+      ],
+      "output": "Temporary object is eligible for reclamation",
+      "variables": [
+        {
+          "name": "temporary",
+          "value": "null",
+          "type": "reference"
+        },
+        {
+          "name": "Reachable",
+          "value": "false",
+          "type": "bool"
+        }
+      ],
+      "events": [
+        {
+          "label": "Unreachable object identified",
+          "kind": "info"
+        }
+      ]
+    },
+    {
+      "id": "promote",
+      "title": "Surviving objects can be promoted",
+      "activeNode": "promotion",
+      "explanation": "Objects that survive a Gen 0 collection may be promoted to Gen 1; later survivors may reach Gen 2. Promotion is controlled by the runtime.",
+      "code": "int generation = GC.GetGeneration(customer);\nConsole.WriteLine(generation);",
+      "activeLines": [
+        1,
+        2
+      ],
+      "output": "Survivor may move to an older generation",
+      "variables": [
+        {
+          "name": "PreviousGeneration",
+          "value": "0",
+          "type": "int"
+        },
+        {
+          "name": "PossibleNextGeneration",
+          "value": "1",
+          "type": "int"
+        }
+      ],
+      "events": [
+        {
+          "label": "Promotion illustrated",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "dispose",
+      "title": "Application releases unmanaged resources deterministically",
+      "activeNode": "cleanup",
+      "explanation": "Finalization is nondeterministic. Prefer IDisposable or IAsyncDisposable for deterministic release of owned resources; a finalizer is only needed for particular resource-ownership scenarios.",
+      "code": "using var stream = File.OpenRead(\"data.txt\");\n// Dispose runs at the end of the scope.",
+      "activeLines": [
+        1,
+        2
+      ],
+      "output": "Resource disposed at scope exit",
+      "variables": [
+        {
+          "name": "CleanupPattern",
+          "value": "IDisposable",
+          "type": "pattern"
+        },
+        {
+          "name": "Cleanup",
+          "value": "Deterministic",
+          "type": "lifecycle"
+        }
+      ],
+      "events": [
+        {
+          "label": "Resource cleanup explained",
+          "kind": "success"
+        }
+      ]
+    }
+  ]
+}

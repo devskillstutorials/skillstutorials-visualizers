@@ -1,0 +1,186 @@
+{
+  "id": "ai-model-routing-fallback",
+  "category": "AI Lifecycle (Generic)",
+  "posterTheme": "theme-blue",
+  "badge": "INTERACTIVE",
+  "title": "AI Model Routing & Fallback Lifecycle",
+  "shortTitle": "Model Routing & Fallback",
+  "summary": "Classify request complexity, select a cost- or latency-matched model, handle rate limits or provider errors gracefully, and verify output quality.",
+  "nodes": [
+    {
+      "id": "classify",
+      "label": "Task Classification",
+      "description": "Assesses complexity, context size, and urgency"
+    },
+    {
+      "id": "select",
+      "label": "Route Selection",
+      "description": "Picks primary model tier and fallback chain"
+    },
+    {
+      "id": "invoke",
+      "label": "Primary Model Call",
+      "description": "Executes request with timeout budget"
+    },
+    {
+      "id": "fallback",
+      "label": "Fallback & Failover",
+      "description": "Switches to backup model on error or 429"
+    },
+    {
+      "id": "validate",
+      "label": "Quality & Schema Check",
+      "description": "Verifies result or escalates to stronger tier"
+    }
+  ],
+  "steps": [
+    {
+      "id": "route-classify",
+      "title": "Assess request complexity and constraints",
+      "activeNode": "classify",
+      "explanation": "Inspect prompt length, task type (extraction vs. multi-step synthesis), and latency budget before choosing a model.",
+      "code": "profile = analyze_request(\n  prompt=user_prompt,\n  task_type=\"faq_lookup\",\n  max_latency_ms=1200\n)",
+      "activeLines": [
+        1,
+        2,
+        3,
+        4
+      ],
+      "output": "Classified as lightweight faq_lookup (latency budget: 1200ms)",
+      "variables": [
+        {
+          "name": "TaskType",
+          "value": "faq_lookup",
+          "type": "string"
+        },
+        {
+          "name": "MaxLatencyMs",
+          "value": "1200",
+          "type": "int"
+        }
+      ],
+      "events": [
+        {
+          "label": "Request profile analyzed",
+          "kind": "info"
+        }
+      ]
+    },
+    {
+      "id": "route-select",
+      "title": "Choose primary model and ordered fallback chain",
+      "activeNode": "select",
+      "explanation": "Select a fast, economical primary model for routine work, paired with an explicit fallback chain across models or providers.",
+      "code": "chain = [\n  \"gpt-4o-mini\",\n  \"claude-haiku\",\n  \"flagship-model\"\n]",
+      "activeLines": [
+        1,
+        2,
+        3,
+        4
+      ],
+      "output": "Route chain prepared: gpt-4o-mini -> claude-haiku -> flagship",
+      "variables": [
+        {
+          "name": "PrimaryModel",
+          "value": "gpt-4o-mini",
+          "type": "string"
+        },
+        {
+          "name": "FallbackCount",
+          "value": "2",
+          "type": "int"
+        }
+      ],
+      "events": [
+        {
+          "label": "Model route chain selected",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "route-invoke",
+      "title": "Call primary model within timeout",
+      "activeNode": "invoke",
+      "explanation": "Send the request with a per-call timeout and track HTTP status, rate-limit headers, and response time.",
+      "code": "resp = call_with_timeout(model=chain[0], payload=req, timeout_ms=1500)",
+      "activeLines": [
+        1
+      ],
+      "output": "Primary model timed out or returned HTTP 429",
+      "variables": [
+        {
+          "name": "PrimaryOutcome",
+          "value": "429 / Timeout",
+          "type": "status"
+        }
+      ],
+      "events": [
+        {
+          "label": "Primary model transient failure",
+          "kind": "warning"
+        }
+      ]
+    },
+    {
+      "id": "route-fallback",
+      "title": "Fail over to next model in the chain",
+      "activeNode": "fallback",
+      "explanation": "When the primary endpoint is throttled or unavailable, move to the next configured model without failing the user request.",
+      "code": "resp = call_with_timeout(model=chain[1], payload=req, timeout_ms=2000)",
+      "activeLines": [
+        1
+      ],
+      "output": "Failover succeeded on claude-haiku (HTTP 200)",
+      "variables": [
+        {
+          "name": "ServedByModel",
+          "value": "claude-haiku",
+          "type": "string"
+        },
+        {
+          "name": "FailoverUsed",
+          "value": "true",
+          "type": "bool"
+        }
+      ],
+      "events": [
+        {
+          "label": "Fallback model succeeded",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "route-validate",
+      "title": "Validate response quality and escalate if needed",
+      "activeNode": "validate",
+      "explanation": "Confirm the output meets schema and confidence checks; if a lighter model falls short on a hard case, escalate to a stronger model.",
+      "code": "if not passes_quality_check(resp):\n  resp = call_model(model=chain[2], payload=req)\nreturn resp",
+      "activeLines": [
+        1,
+        2,
+        3
+      ],
+      "output": "Response validated and returned to caller",
+      "variables": [
+        {
+          "name": "QualityPassed",
+          "value": "true",
+          "type": "bool"
+        },
+        {
+          "name": "Escalated",
+          "value": "false",
+          "type": "bool"
+        }
+      ],
+      "events": [
+        {
+          "label": "Routed response verified",
+          "kind": "success"
+        }
+      ]
+    }
+  ]
+}

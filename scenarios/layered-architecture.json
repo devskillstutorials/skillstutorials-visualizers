@@ -1,0 +1,232 @@
+{
+  "id": "layered-architecture",
+  "category": "Architecture and Design Patterns",
+  "posterTheme": "theme-blue",
+  "badge": "INTERACTIVE",
+  "title": "Layered Architecture",
+  "shortTitle": "Layered Architecture",
+  "summary": "Follow a request through Presentation, Business Logic and Data Access layers, showing each layer's responsibility and call direction.",
+  "nodes": [
+    {
+      "id": "client",
+      "label": "Client",
+      "description": "Starts request"
+    },
+    {
+      "id": "presentation",
+      "label": "Presentation Layer",
+      "description": "Handles HTTP and UI"
+    },
+    {
+      "id": "business",
+      "label": "Business Layer",
+      "description": "Applies application rules"
+    },
+    {
+      "id": "data",
+      "label": "Data Access Layer",
+      "description": "Queries persistence"
+    },
+    {
+      "id": "database",
+      "label": "Database",
+      "description": "Stores records"
+    },
+    {
+      "id": "response",
+      "label": "Response",
+      "description": "Returns result"
+    }
+  ],
+  "steps": [
+    {
+      "id": "request",
+      "title": "Client sends request",
+      "activeNode": "client",
+      "explanation": "A client requests an order. The presentation layer is the entry point and should avoid directly embedding persistence logic.",
+      "code": "GET /api/orders/501",
+      "activeLines": [
+        1
+      ],
+      "output": "Request submitted",
+      "variables": [
+        {
+          "name": "OrderId",
+          "value": "501",
+          "type": "int"
+        },
+        {
+          "name": "Method",
+          "value": "GET",
+          "type": "HTTP"
+        }
+      ],
+      "events": [
+        {
+          "label": "Client sends request",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "presentation",
+      "title": "Presentation layer receives request",
+      "activeNode": "presentation",
+      "explanation": "The controller validates transport-level input and delegates the operation to the business layer.",
+      "code": "[HttpGet(\"{id}\")]\npublic async Task<IActionResult> Get(int id)\n{\n    var order = await _orderService.Get(id);\n    return order is null ? NotFound() : Ok(order);\n}",
+      "activeLines": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "output": "Controller delegates to service",
+      "variables": [
+        {
+          "name": "Layer",
+          "value": "Presentation",
+          "type": "layer"
+        },
+        {
+          "name": "ServiceCall",
+          "value": "Get(501)",
+          "type": "method"
+        }
+      ],
+      "events": [
+        {
+          "label": "Presentation layer receives request",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "business",
+      "title": "Business layer applies rules",
+      "activeNode": "business",
+      "explanation": "The business layer coordinates application rules and decides what data is required. It should not depend on HTTP response types.",
+      "code": "public async Task<Order?> Get(int id)\n{\n    if (id <= 0) throw new ArgumentException();\n    return await _repository.GetById(id);\n}",
+      "activeLines": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "output": "Business operation validated",
+      "variables": [
+        {
+          "name": "OrderIdValid",
+          "value": "true",
+          "type": "bool"
+        },
+        {
+          "name": "Operation",
+          "value": "Get order",
+          "type": "business"
+        }
+      ],
+      "events": [
+        {
+          "label": "Business layer applies rules",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "data",
+      "title": "Data access layer queries storage",
+      "activeNode": "data",
+      "explanation": "The data access layer encapsulates persistence operations and returns domain or data objects to the business layer.",
+      "code": "public Task<Order?> GetById(int id)\n{\n    return _db.Orders\n        .AsNoTracking()\n        .FirstOrDefaultAsync(x => x.Id == id);\n}",
+      "activeLines": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "output": "Database query composed",
+      "variables": [
+        {
+          "name": "Query",
+          "value": "Orders by ID",
+          "type": "LINQ"
+        },
+        {
+          "name": "Tracking",
+          "value": "Disabled",
+          "type": "EF Core"
+        }
+      ],
+      "events": [
+        {
+          "label": "Data access layer queries storage",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "database",
+      "title": "Database returns matching record",
+      "activeNode": "database",
+      "explanation": "The database executes the translated query and returns the matching row. The data access layer materializes it as an application object.",
+      "code": "SELECT Id, Status, Total\nFROM Orders\nWHERE Id = 501;",
+      "activeLines": [
+        1,
+        2,
+        3
+      ],
+      "output": "Order row returned",
+      "variables": [
+        {
+          "name": "Rows",
+          "value": "1",
+          "type": "int"
+        },
+        {
+          "name": "OrderId",
+          "value": "501",
+          "type": "int"
+        }
+      ],
+      "events": [
+        {
+          "label": "Database returns matching record",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "response",
+      "title": "Result travels back through layers",
+      "activeNode": "response",
+      "explanation": "The result moves from data access to business logic and then presentation, where it is serialized into an HTTP response.",
+      "code": "var order = await _orderService.Get(501);\nreturn order is null ? NotFound() : Ok(order);",
+      "activeLines": [
+        1,
+        2
+      ],
+      "output": "200 OK returned to client",
+      "variables": [
+        {
+          "name": "StatusCode",
+          "value": "200",
+          "type": "HTTP"
+        },
+        {
+          "name": "Result",
+          "value": "Order",
+          "type": "DTO"
+        }
+      ],
+      "events": [
+        {
+          "label": "Result travels back through layers",
+          "kind": "success"
+        }
+      ]
+    }
+  ]
+}

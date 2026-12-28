@@ -1,0 +1,234 @@
+{
+  "id": "strategy-pattern",
+  "category": "Architecture and Design Patterns",
+  "posterTheme": "theme-teal",
+  "badge": "INTERACTIVE",
+  "title": "Strategy Pattern",
+  "shortTitle": "Strategy Pattern",
+  "summary": "Demonstrate how interchangeable algorithms implement a common strategy interface and are selected at runtime.",
+  "nodes": [
+    {
+      "id": "client",
+      "label": "Checkout Client",
+      "description": "Requests calculation"
+    },
+    {
+      "id": "context",
+      "label": "Checkout Context",
+      "description": "Uses strategy"
+    },
+    {
+      "id": "strategy",
+      "label": "Strategy Interface",
+      "description": "Defines algorithm contract"
+    },
+    {
+      "id": "standard",
+      "label": "Standard Strategy",
+      "description": "Calculates standard price"
+    },
+    {
+      "id": "member",
+      "label": "Member Strategy",
+      "description": "Calculates member price"
+    },
+    {
+      "id": "result",
+      "label": "Calculated Result",
+      "description": "Returns total"
+    }
+  ],
+  "steps": [
+    {
+      "id": "request-calculation",
+      "title": "Client requests a price calculation",
+      "activeNode": "client",
+      "explanation": "The client asks checkout to calculate a total. The pricing rule can vary by customer type or promotion.",
+      "code": "decimal total = checkout.CalculateTotal(\n    order, CustomerType.Member);",
+      "activeLines": [
+        1,
+        2
+      ],
+      "output": "Pricing calculation requested",
+      "variables": [
+        {
+          "name": "CustomerType",
+          "value": "Member",
+          "type": "enum"
+        },
+        {
+          "name": "OrderTotal",
+          "value": "200",
+          "type": "decimal"
+        }
+      ],
+      "events": [
+        {
+          "label": "Client requests a price calculation",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "context",
+      "title": "Context delegates to selected strategy",
+      "activeNode": "context",
+      "explanation": "The context holds a strategy abstraction and delegates the algorithm instead of containing every pricing rule in conditional branches.",
+      "code": "public sealed class Checkout\n{\n    private readonly IPricingStrategy _strategy;\n    public Checkout(IPricingStrategy strategy)\n        => _strategy = strategy;\n    public decimal CalculateTotal(Order order)\n        => _strategy.Calculate(order);\n}",
+      "activeLines": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7
+      ],
+      "output": "Checkout delegates calculation",
+      "variables": [
+        {
+          "name": "Context",
+          "value": "Checkout",
+          "type": "class"
+        },
+        {
+          "name": "Dependency",
+          "value": "IPricingStrategy",
+          "type": "interface"
+        }
+      ],
+      "events": [
+        {
+          "label": "Context delegates to selected strategy",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "contract",
+      "title": "Strategy interface defines algorithm contract",
+      "activeNode": "strategy",
+      "explanation": "The strategy interface defines a common operation. Each concrete strategy implements the same contract with a different algorithm.",
+      "code": "public interface IPricingStrategy\n{\n    decimal Calculate(Order order);\n}",
+      "activeLines": [
+        1,
+        2,
+        3
+      ],
+      "output": "Pricing strategy contract ready",
+      "variables": [
+        {
+          "name": "Method",
+          "value": "Calculate",
+          "type": "operation"
+        },
+        {
+          "name": "ReturnType",
+          "value": "decimal",
+          "type": "type"
+        }
+      ],
+      "events": [
+        {
+          "label": "Strategy interface defines algorithm contract",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "standard",
+      "title": "Standard strategy applies default pricing",
+      "activeNode": "standard",
+      "explanation": "The standard strategy calculates the regular price without a membership discount.",
+      "code": "public sealed class StandardPricing : IPricingStrategy\n{\n    public decimal Calculate(Order order)\n        => order.Subtotal;\n}",
+      "activeLines": [
+        1,
+        2,
+        3,
+        4
+      ],
+      "output": "Standard price calculated",
+      "variables": [
+        {
+          "name": "Subtotal",
+          "value": "200.00",
+          "type": "decimal"
+        },
+        {
+          "name": "Discount",
+          "value": "0.00",
+          "type": "decimal"
+        }
+      ],
+      "events": [
+        {
+          "label": "Standard strategy applies default pricing",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "member",
+      "title": "Member strategy applies member discount",
+      "activeNode": "member",
+      "explanation": "The member strategy implements an alternative pricing algorithm. The strategy can be selected through dependency injection or a runtime strategy resolver.",
+      "code": "public sealed class MemberPricing : IPricingStrategy\n{\n    public decimal Calculate(Order order)\n        => order.Subtotal * 0.90m;\n}",
+      "activeLines": [
+        1,
+        2,
+        3,
+        4
+      ],
+      "output": "Member price calculated",
+      "variables": [
+        {
+          "name": "Subtotal",
+          "value": "200.00",
+          "type": "decimal"
+        },
+        {
+          "name": "DiscountRate",
+          "value": "10%",
+          "type": "decimal"
+        }
+      ],
+      "events": [
+        {
+          "label": "Member strategy applies member discount",
+          "kind": "success"
+        }
+      ]
+    },
+    {
+      "id": "return-total",
+      "title": "Selected strategy returns calculated total",
+      "activeNode": "result",
+      "explanation": "The context returns the result from the selected strategy. Adding another pricing rule can be done by adding another strategy implementation.",
+      "code": "IPricingStrategy strategy = new MemberPricing();\nvar checkout = new Checkout(strategy);\ndecimal total = checkout.CalculateTotal(order);",
+      "activeLines": [
+        1,
+        2,
+        3
+      ],
+      "output": "180.00",
+      "variables": [
+        {
+          "name": "SelectedStrategy",
+          "value": "MemberPricing",
+          "type": "class"
+        },
+        {
+          "name": "FinalTotal",
+          "value": "180.00",
+          "type": "decimal"
+        }
+      ],
+      "events": [
+        {
+          "label": "Selected strategy returns calculated total",
+          "kind": "success"
+        }
+      ]
+    }
+  ]
+}
