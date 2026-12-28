@@ -1,1 +1,82 @@
+name: Validate and publish visualizers
 
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Validate JSON syntax and catalog references
+        run: |
+          python - <<'PY'
+          import json
+          from pathlib import Path
+
+          root = Path('.')
+          for file in root.rglob('*.json'):
+              with file.open(encoding='utf-8') as stream:
+                  json.load(stream)
+              print(f'Valid JSON: {file}')
+
+          catalog = json.loads((root / 'catalog.json').read_text(encoding='utf-8'))
+          entries = catalog.get('scenarios', [])
+          ids = [entry.get('id') for entry in entries]
+          assert len(ids) == len(set(ids)), 'Duplicate scenario IDs in catalog'
+
+          for entry in entries:
+              scenario_id = entry['id']
+              scenario_path = root / entry['file']
+              assert scenario_path.is_file(), f'Missing scenario file: {scenario_path}'
+              scenario = json.loads(scenario_path.read_text(encoding='utf-8'))
+              assert scenario.get('id') == scenario_id, f'ID mismatch in {scenario_path}'
+              nodes = scenario.get('nodes', [])
+              steps = scenario.get('steps', [])
+              assert nodes and steps, f'Empty nodes or steps in {scenario_path}'
+              node_ids = {node['id'] for node in nodes}
+              step_ids = [step['id'] for step in steps]
+              assert len(step_ids) == len(set(step_ids)), f'Duplicate step IDs in {scenario_path}'
+              for step in steps:
+                  assert step.get('activeNode') in node_ids, f"Invalid activeNode in {scenario_path}: {step.get('id')}"
+              assert entry.get('stageCount') == len(steps), f'Stage count mismatch in catalog for {scenario_id}'
+
+          rail_ids = [scenario_id for rail in catalog.get('rails', []) for scenario_id in rail.get('ids', [])]
+          assert set(rail_ids) == set(ids), 'Catalog rails and scenario metadata do not match'
+          print(f'Validated {len(entries)} scenarios successfully.')
+          PY
+
+  deploy:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: validate
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Configure GitHub Pages
+        uses: actions/configure-pages@v5
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: .
+
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
