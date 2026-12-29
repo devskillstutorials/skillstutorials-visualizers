@@ -68,7 +68,7 @@
       "id": "mvc-request",
       "title": "Receive the HTTP request",
       "activeNode": "request",
-      "explanation": "A browser or API client sends an HTTP request. The web server creates the request context and passes it into the configured ASP.NET Core middleware pipeline. Middleware can perform cross-cutting work before MVC is invoked.",
+      "explanation": "A browser sends a request to the ASP.NET Core application, for example to open a page or submit a form. The web server receives it and passes it into the request pipeline. The middleware that runs before MVC is usually configured in Program.cs.",
       "code": "GET /Orders/Details/5 HTTP/1.1\nHost: example.com\nAccept: text/html",
       "activeLines": [
         1,
@@ -104,7 +104,7 @@
       "id": "mvc-route",
       "title": "Routing selects the MVC endpoint",
       "activeNode": "routing",
-      "explanation": "Routing middleware matches the request path and HTTP method against the registered endpoints. It selects an MVC action endpoint and makes the route values and endpoint metadata available through HttpContext.",
+      "explanation": "ASP.NET Core checks the requested URL and HTTP method to find which MVC action should handle the request. This process is called routing. For example, a request for /Students/Details/5 may be matched to an action in StudentsController. Routes and controller endpoints are commonly configured in Program.cs, while the action itself is in a controller file under Controllers/.",
       "code": "app.UseRouting();\n\n[Route(\"Orders\")]\npublic class OrdersController : Controller\n{\n    [HttpGet(\"Details/{id:int}\")]\n    public IActionResult Details(int id) => View();\n}",
       "activeLines": [
         1,
@@ -142,7 +142,7 @@
       "id": "mvc-authentication",
       "title": "Run authentication and endpoint authorization",
       "activeNode": "security",
-      "explanation": "Authentication middleware attempts to establish HttpContext.User. Authorization middleware evaluates the selected endpoint's authorization metadata and policies. This middleware-level authorization is distinct from MVC authorization filters, which belong to the MVC filter pipeline.",
+      "explanation": "Before the selected action runs, the application can identify the user and check whether that user is allowed to access the requested page. Authentication answers “Who are you?” and authorization answers “Are you allowed to do this?” These features are configured in Program.cs, often with the authentication and authorization middleware. If access is denied, MVC may never reach the action.",
       "code": "app.UseAuthentication();\napp.UseAuthorization();",
       "activeLines": [
         1,
@@ -177,7 +177,7 @@
       "id": "mvc-authorization-filter",
       "title": "Execute MVC authorization filters",
       "activeNode": "mvc-auth",
-      "explanation": "An IAuthorizationFilter runs first in the MVC filter pipeline and can short-circuit it. With endpoint routing, the [Authorize] attribute is enforced by authorization middleware instead.",
+      "explanation": "MVC authorization filters are an additional check that can run inside the MVC action pipeline. They can stop the request before model binding or the action runs. You may find a custom authorization filter in a Filters/ folder, or an authorization attribute on a controller or action. With the usual endpoint-routing setup, the [Authorize] attribute is normally enforced by authorization middleware in Program.cs rather than by an MVC authorization filter.",
       "code": "public sealed class SalesOnlyFilter : IAuthorizationFilter\n{\n    public void OnAuthorization(AuthorizationFilterContext context)\n    {\n        if (!context.HttpContext.User.HasClaim(\"department\", \"sales\"))\n            context.Result = new ForbidResult();\n    }\n}",
       "activeLines": [
         1,
@@ -209,7 +209,7 @@
       "id": "mvc-resource-filters",
       "title": "Execute resource filters",
       "activeNode": "resource",
-      "explanation": "Resource filters run after authorization filters and wrap most of the remaining MVC pipeline. OnResourceExecuting runs before model binding; OnResourceExecuted runs while unwinding. A resource filter can short-circuit execution, for example when a cache entry can be returned without running the action.",
+      "explanation": "Resource filters run around much of the MVC work that follows authorization. They can do something before model binding starts and again after the rest of the MVC pipeline finishes. For example, a resource filter can return a cached page without running the controller action. A custom filter is often placed in a Filters/ folder and registered or applied through Program.cs or an attribute.",
       "code": "public sealed class SampleResourceFilter : IAsyncResourceFilter\n{\n    public async Task OnResourceExecutionAsync(\n        ResourceExecutingContext context,\n        ResourceExecutionDelegate next)\n    {\n        // Before model binding and the rest of MVC execution.\n        var executed = await next();\n        // After the inner MVC pipeline completes.\n    }\n}",
       "activeLines": [
         1,
@@ -244,7 +244,7 @@
       "id": "mvc-controller-binding",
       "title": "Activate the controller and bind action parameters",
       "activeNode": "controller",
-      "explanation": "MVC creates the controller through its controller activator and resolves constructor dependencies from DI. Model binding then obtains values from route data, query strings, forms, request bodies, and other configured value providers or input formatters. Controller activation and binding occur inside the MVC execution pipeline, after resource filters have entered.",
+      "explanation": "MVC creates the controller and supplies the services it needs through its constructor. It then fills the action parameters using values from the URL, query string, form, or request body. This is called model binding. The controller is usually in Controllers/, and the classes used to carry form data are often in Models/ or a ViewModels/ folder.",
       "code": "public class OrdersController : Controller\n{\n    private readonly IOrderService _orders;\n\n    public OrdersController(IOrderService orders)\n        => _orders = orders;\n\n    public IActionResult Details(int id) => View();\n}",
       "activeLines": [
         1,
@@ -282,7 +282,7 @@
       "id": "mvc-validation",
       "title": "Validate the bound model",
       "activeNode": "validation",
-      "explanation": "Model validation runs after model binding and records validation or conversion errors in ModelState. For MVC views, the action commonly checks ModelState.IsValid and returns the form view with errors. Unlike API controllers decorated with [ApiController], MVC controllers with views do not automatically return HTTP 400 for every invalid model.",
+      "explanation": "After MVC fills the model with submitted values, it checks those values against validation rules such as [Required] or [StringLength]. The rules are commonly written on properties in a model or view-model class under Models/ or ViewModels/. The results are stored in ModelState. In a typical MVC application with views, the controller checks ModelState.IsValid and returns the form with error messages when the input is not valid.",
       "code": "if (!ModelState.IsValid)\n{\n    return View(model);\n}",
       "activeLines": [
         1,
@@ -313,7 +313,7 @@
       "id": "mvc-action",
       "title": "Run action filters and execute the action",
       "activeNode": "action",
-      "explanation": "Action filters run immediately before and after the controller action. The action executes application logic, calls services, and returns an IActionResult such as ViewResult, RedirectToActionResult, or NotFoundResult. An action filter can short-circuit and provide a result without invoking the action.",
+      "explanation": "Action filters can run just before and just after a controller action. The action is the method that handles the request, usually inside a controller under Controllers/. It may call application services and then return a result, such as a view, a redirect, or a not-found response. An action filter can also stop the action from running and return a result itself.",
       "code": "public async Task<IActionResult> Details(int id)\n{\n    var order = await _orders.GetByIdAsync(id);\n    return View(order);\n}",
       "activeLines": [
         1,
@@ -345,7 +345,7 @@
       "id": "mvc-exception",
       "title": "Handle eligible unhandled MVC exceptions",
       "activeNode": "exception",
-      "explanation": "MVC exception filters can handle eligible unhandled exceptions raised within the MVC action-invocation pipeline. They do not handle every exception in the application: for example, exceptions from middleware or MVC authorization filters are outside their normal handling scope. Use exception-handling middleware for application-wide exception handling.",
+      "explanation": "If an error occurs while MVC is running an action, an MVC exception filter may be able to handle it. You can find custom exception filters in a Filters/ folder or on a controller or action. These filters do not catch every error in the application, so applications commonly use exception-handling middleware configured in Program.cs for broader error handling.",
       "code": "public sealed class SampleExceptionFilter : IExceptionFilter\n{\n    public void OnException(ExceptionContext context)\n    {\n        context.Result = new ViewResult\n        {\n            ViewName = \"Error\"\n        };\n        context.ExceptionHandled = true;\n    }\n}",
       "activeLines": [
         1,
@@ -382,7 +382,7 @@
       "id": "mvc-result",
       "title": "Run result filters and execute the action result",
       "activeNode": "result",
-      "explanation": "Result filters run around action-result execution when the result participates in the result-filter pipeline. A ViewResult invokes the view engine, which locates the Razor view, supplies the model, executes the view, and writes HTML to the response. Other IActionResult types produce redirects, status codes, files, or other response content instead.",
+      "explanation": "After the action finishes, MVC processes the result it returned. If the action returns a View(), the view engine finds the matching Razor file, usually under Views/ControllerName/, combines it with the model data, and creates the HTML page. Other results may send a redirect, a status code, or a file instead. Result filters can run around this result-processing work.",
       "code": "return View(\"Details\", order);\n\n// Razor view: Views/Orders/Details.cshtml\n@model Order\n<h1>Order #@Model.Id</h1>",
       "activeLines": [
         1,
@@ -419,7 +419,7 @@
       "id": "mvc-response",
       "title": "Return the response and complete request cleanup",
       "activeNode": "response",
-      "explanation": "The response travels back through the remaining middleware in reverse registration order. MVC releases the controller through its activator, and request-scoped services are disposed when the request scope ends. The server completes the HTTP response to the client.",
+      "explanation": "The completed response is sent back to the browser. Any middleware that wrapped the request now gets a chance to finish its work in reverse order. ASP.NET Core also releases the controller and request-scoped services when the request ends. You normally do not need to perform this cleanup manually.",
       "code": "HTTP/1.1 200 OK\nContent-Type: text/html; charset=utf-8\n\n<html>...</html>",
       "activeLines": [
         1,

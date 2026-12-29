@@ -63,7 +63,7 @@
       "id": "api-request",
       "title": "Client sends an HTTP API request",
       "activeNode": "request",
-      "explanation": "A browser application, mobile app, service, or API client sends an HTTP request. It may contain route information, query parameters, headers, authentication credentials, and a JSON body. Not every request has a body; GET requests commonly do not.",
+      "explanation": "A client, such as a browser app, mobile app, or another server, sends an HTTP request to your API. The request may include a URL, query values, headers, an access token, and sometimes a JSON body. For example, a mobile app might send a request to create a student. The API routes and startup settings are commonly configured in Program.cs.",
       "code": "POST /api/orders HTTP/1.1\nHost: api.example.com\nContent-Type: application/json\nAuthorization: Bearer <token>\n\n{ \"productId\": 42, \"quantity\": 2 }",
       "activeLines": [
         1,
@@ -101,7 +101,7 @@
       "id": "api-routing",
       "title": "Run middleware and select the API endpoint",
       "activeNode": "routing",
-      "explanation": "The request enters the middleware pipeline. Routing matches the HTTP method, path, constraints, and endpoint metadata to a controller action or Minimal API route handler. Middleware registered before the endpoint can perform cross-cutting work or short-circuit the request.",
+      "explanation": "The request first passes through the middleware steps configured in Program.cs. ASP.NET Core then checks the URL and HTTP method to find the API endpoint that should handle it. That endpoint may be an action in a controller under Controllers/ or a Minimal API handler mapped in Program.cs.",
       "code": "app.UseRouting();\n\napp.MapControllers();\napp.MapPost(\"/api/orders\", CreateOrder);",
       "activeLines": [
         1,
@@ -132,7 +132,7 @@
       "id": "api-auth",
       "title": "Authenticate the caller and authorize the endpoint",
       "activeNode": "auth",
-      "explanation": "Authentication middleware attempts to establish HttpContext.User from the configured scheme, such as JWT Bearer authentication. Authorization middleware evaluates endpoint metadata, policies, and requirements. A failed challenge or forbid result can short-circuit the request before the handler runs.",
+      "explanation": "The API can check who is making the request and whether that caller has permission to use the selected endpoint. For example, JWT Bearer authentication can read and validate a token sent in the Authorization header. Authentication and authorization are configured in Program.cs. If the token is missing or the caller is not allowed, the API can return an error without running the endpoint code.",
       "code": "app.UseAuthentication();\napp.UseAuthorization();",
       "activeLines": [
         1,
@@ -167,7 +167,7 @@
       "id": "api-binding",
       "title": "Bind request data to API parameters",
       "activeNode": "binding",
-      "explanation": "Controller-based APIs use MVC model binding and input formatters. For a JSON body parameter, the configured input formatter (commonly System.Text.Json) deserializes the body into a DTO. Minimal APIs use their own handler parameter-binding rules and infer or accept explicit sources such as route, query, header, body, form, and DI services. These are related but distinct binding systems.",
+      "explanation": "The API takes values sent by the client and places them into the parameters your endpoint needs. This is called model binding for controller-based APIs. For example, [FromBody] can tell a controller action to read a JSON request body into a DTO class. The action is usually in Controllers/, and the DTO is commonly in Models/ or DTOs/. Minimal APIs have their own parameter-binding rules, with handlers often mapped in Program.cs.",
       "code": "// Controller-based API\n[HttpPost]\npublic IActionResult Create([FromBody] CreateOrderDto dto)\n    => Ok(dto);\n\n// Minimal API\napp.MapPost(\"/api/orders\", (CreateOrderDto dto) => Results.Ok(dto));",
       "activeLines": [
         1,
@@ -206,7 +206,7 @@
       "id": "api-validation",
       "title": "Validate the request model where configured",
       "activeNode": "validation",
-      "explanation": "For controller-based APIs, model validation populates ModelState. With [ApiController], invalid ModelState normally triggers an automatic HTTP 400 response containing ValidationProblemDetails through the ModelStateInvalidFilter. Minimal APIs do not use MVC ModelState or the [ApiController] filter; validation must use the validation facilities and endpoint behavior configured for the Minimal API application.",
+      "explanation": "After the request data is read, the API can check whether the values are acceptable. For example, a DTO may use [Required] or [StringLength] on its properties. These rules are usually written in the DTO or model class. In a controller marked with [ApiController], invalid model data normally causes ASP.NET Core to return a 400 Bad Request response automatically. Minimal APIs use a different validation approach, depending on the features configured by the application.",
       "code": "// Controller API behavior with [ApiController]:\n// Invalid ModelState -> automatic HTTP 400\n// ValidationProblemDetails\n\n// Minimal APIs:\n// Apply the validation approach configured by the app.",
       "activeLines": [
         1,
@@ -244,7 +244,7 @@
       "id": "api-filters",
       "title": "Run the endpoint's configured filters",
       "activeNode": "filters",
-      "explanation": "Controller APIs can run MVC filters, including action filters, around action execution. Minimal APIs can use endpoint filters around route-handler invocation. Endpoint filters are not MVC action filters; their interfaces, context, and execution pipeline are different. Either pipeline may short-circuit and return a result.",
+      "explanation": "Before or around the endpoint code, the application may run extra checks or actions called filters. Controller-based APIs can use MVC filters, while Minimal APIs can use endpoint filters. For example, a filter might log information or stop a request that does not meet a rule. Custom filters are often kept in a Filters/ folder; endpoint filters may be registered with the Minimal API route in Program.cs.",
       "code": "// MVC controller filter: IAsyncActionFilter\n// Minimal API endpoint filter: IEndpointFilter\n\napp.MapPost(\"/api/orders\", CreateOrder)\n   .AddEndpointFilter<ValidationEndpointFilter>();",
       "activeLines": [
         1,
@@ -276,7 +276,7 @@
       "id": "api-handler",
       "title": "Execute the controller action or Minimal API handler",
       "activeNode": "handler",
-      "explanation": "The selected handler runs application logic and calls application services. Controller actions commonly return IActionResult or ActionResult<T>. Minimal API handlers commonly return a value, Task<T>, IResult, or another supported result shape. Keep the example aligned with the endpoint type being demonstrated.",
+      "explanation": "The selected endpoint now performs the work requested by the client. In a controller-based API, this is usually an action method in a controller under Controllers/. In a Minimal API, it is the handler supplied when the route is mapped, often in Program.cs. The endpoint may call services to read or save data and then return a result.",
       "code": "// Controller action\nvar created = await _orderService.CreateAsync(dto);\nreturn CreatedAtAction(nameof(GetById),\n    new { id = created.Id }, created);\n\n// Minimal API handler can return:\nreturn Results.Created($\"/api/orders/{created.Id}\", created);",
       "activeLines": [
         1,
@@ -315,7 +315,7 @@
       "id": "api-result",
       "title": "Execute the selected API result",
       "activeNode": "result",
-      "explanation": "The result determines the HTTP status code, headers, and response-writing behavior. A controller CreatedAtActionResult can generate a Location header. Minimal API Results.Created produces a corresponding created response. Error handling may produce ProblemDetails or ValidationProblemDetails depending on the failure and application configuration.",
+      "explanation": "The endpoint's return value determines what kind of HTTP response the client receives. For example, a create operation may return 201 Created, while a missing record may return 404 Not Found. Controller actions often use results such as CreatedAtAction(), and Minimal APIs can use Results.Created(). The result is usually selected in the controller action or Minimal API handler.",
       "code": "// Controller-based API\nreturn CreatedAtAction(nameof(GetById),\n    new { id = created.Id }, created);\n\n// Minimal API\nreturn Results.Created($\"/api/orders/{created.Id}\", created);",
       "activeLines": [
         1,
@@ -353,7 +353,7 @@
       "id": "api-serialize",
       "title": "Serialize or write the response body",
       "activeNode": "serialize",
-      "explanation": "For object results, ASP.NET Core uses the configured output formatter or HTTP JSON services to write the response body, commonly as JSON using System.Text.Json. ProblemDetails and ValidationProblemDetails provide structured error responses when the relevant framework or application behavior produces them. Some results write content without JSON serialization, such as files or empty responses.",
+      "explanation": "When the endpoint returns an object, ASP.NET Core converts that object into the response format, commonly JSON. This conversion is called serialization. For example, a Student object can be turned into JSON before it is sent to the client. JSON settings and custom converters can be configured in Program.cs. Some responses, such as file downloads or empty responses, do not need JSON serialization.",
       "code": "{\n  \"id\": 901,\n  \"status\": \"Created\"\n}",
       "activeLines": [
         1,
@@ -390,7 +390,7 @@
       "id": "api-response",
       "title": "Return the HTTP response to the client",
       "activeNode": "response",
-      "explanation": "The response leaves through the remaining middleware in reverse order and is sent to the client with its status code, headers, and body. The request scope is completed and its scoped services are disposed. The example shows a successful create operation; failures can return 400, 401, 403, 404, 409, 500, or other appropriate status codes.",
+      "explanation": "ASP.NET Core sends the response back to the client with its status code, headers, and body. The response passes back through the middleware that handled the request, in reverse order. When the request is complete, its request-scoped services are released. The client can then use the response—for example, to show the newly created student or display an error.",
       "code": "HTTP/1.1 201 Created\nLocation: /api/orders/901\nContent-Type: application/json\n\n{ \"id\": 901, \"status\": \"Created\" }",
       "activeLines": [
         1,
