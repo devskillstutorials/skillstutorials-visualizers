@@ -5,7 +5,7 @@
   "badge": "INTERACTIVE",
   "title": "ASP.NET Core Application Lifecycle",
   "shortTitle": "App Lifecycle",
-  "summary": "Follow an ASP.NET Core application from host and service configuration through startup, request processing, application lifetime notifications, graceful shutdown, and resource disposal.",
+  "summary": "Learn how a Student Management API starts, prepares its services, handles an HTTP request, and shuts down. Each stage explains what happens, why it matters, and which project file contains the code.",
   "nodes": [
     {
       "id": "builder",
@@ -61,14 +61,14 @@
   "steps": [
     {
       "id": "create-builder",
-      "title": "Create the WebApplicationBuilder",
+      "title": "Start the application setup",
       "activeNode": "builder",
-      "explanation": "WebApplication.CreateBuilder(args) establishes the default hosting setup, configuration sources, logging providers, environment information, content root, and the service collection. The builder is the configuration entry point; the application is not running yet.",
+      "explanation": "When you run the project, .NET begins executing Program.cs. The first job is to prepare the application. CreateBuilder sets up common hosting defaults and gives us places to read configuration, write logs, and register services. The application is not listening for HTTP requests yet.",
       "code": "var builder = WebApplication.CreateBuilder(args);",
       "activeLines": [
         1
       ],
-      "output": "Builder created\nDefault hosting, configuration, and logging setup initialized",
+      "output": "The application setup object is ready. The web server has not started.",
       "variables": [
         {
           "name": "Builder",
@@ -91,14 +91,42 @@
           "label": "Builder created",
           "kind": "success"
         }
+      ],
+      "technicalTitle": "Create the WebApplicationBuilder",
+      "beginnerExplanation": "Imagine opening a new project workspace before doing any work. This line prepares the basic environment that our Student Management API will use.",
+      "whyItMatters": "Without the builder, we would not have the standard application setup objects needed to configure and start the web application.",
+      "filePath": "Program.cs",
+      "relatedFiles": [
+        "appsettings.json"
+      ],
+      "codeExplanation": [
+        {
+          "line": "var builder =",
+          "meaning": "Create a variable named builder so we can configure the application."
+        },
+        {
+          "line": "WebApplication.CreateBuilder(args)",
+          "meaning": "Ask ASP.NET Core to prepare the default web application setup. The args value passes command-line arguments."
+        }
+      ],
+      "whatHappensNext": "We use builder.Services to tell .NET which features and application services our API needs.",
+      "technicalTerms": [
+        {
+          "term": "Builder",
+          "meaning": "The object used to configure the application before it is built."
+        },
+        {
+          "term": "Configuration",
+          "meaning": "Settings the application reads, for example from appsettings.json or environment variables."
+        }
       ]
     },
     {
       "id": "register-services",
-      "title": "Register framework and application services",
+      "title": "Tell .NET which services our API needs",
       "activeNode": "services",
-      "explanation": "Register MVC, API, authentication, authorization, database contexts, application services, options, and hosted services before Build(). Lifetimes such as Singleton, Scoped, and Transient determine how the container creates and reuses service instances.",
-      "code": "builder.Services.AddControllers();\nbuilder.Services.AddAuthentication();\nbuilder.Services.AddAuthorization();\nbuilder.Services.AddScoped<IOrderService, OrderService>();\nbuilder.Services.AddHostedService<CleanupWorker>();",
+      "explanation": "Our API needs features such as controllers and our own student-related operations. We register those services before calling Build(). Here, IStudentService is the contract and StudentService is the class that performs the work. The registration tells dependency injection which implementation to provide when a controller asks for that contract.",
+      "code": "builder.Services.AddControllers();\nbuilder.Services.AddScoped<IStudentService, StudentService>();",
       "activeLines": [
         1,
         2,
@@ -106,7 +134,7 @@
         4,
         5
       ],
-      "output": "Framework and application registrations added to IServiceCollection",
+      "output": "Controller support and the student service mapping are registered.",
       "variables": [
         {
           "name": "IOrderService",
@@ -129,18 +157,52 @@
           "label": "Service registrations added",
           "kind": "success"
         }
+      ],
+      "technicalTitle": "Register framework and application services",
+      "beginnerExplanation": "Think of a service as a helper that does a particular job. We are telling .NET: when part of the application asks for student operations, provide StudentService.",
+      "whyItMatters": "Registering services lets ASP.NET Core create and provide the required objects. The registration must happen before the application is built.",
+      "filePath": "Program.cs",
+      "relatedFiles": [
+        "Services/IStudentService.cs",
+        "Services/StudentService.cs",
+        "Controllers/StudentsController.cs"
+      ],
+      "codeExplanation": [
+        {
+          "line": "AddControllers()",
+          "meaning": "Adds the services needed to use controller classes for HTTP endpoints."
+        },
+        {
+          "line": "AddScoped<IStudentService, StudentService>()",
+          "meaning": "For each request scope, provide a StudentService when code asks for IStudentService."
+        }
+      ],
+      "whatHappensNext": "After registering the services, we build the application. The registrations are then used by its dependency injection container.",
+      "technicalTerms": [
+        {
+          "term": "Service",
+          "meaning": "A class or component that performs a job for the application."
+        },
+        {
+          "term": "Dependency Injection (DI)",
+          "meaning": "A .NET feature that provides a class with the objects it needs."
+        },
+        {
+          "term": "Scoped",
+          "meaning": "A service lifetime that normally creates one instance per HTTP request scope."
+        }
       ]
     },
     {
       "id": "build-app",
-      "title": "Build the WebApplication host",
+      "title": "Build the application",
       "activeNode": "build",
-      "explanation": "builder.Build() creates the WebApplication and builds the dependency-injection service provider and hosting infrastructure. Service-provider validation can run depending on the environment and configuration. Building the app does not mean the server is already accepting requests.",
+      "explanation": "Now that we have configured the builder and registered services, builder.Build() creates the WebApplication and its dependency injection service provider. The application is built, but the host has not started accepting requests.",
       "code": "var app = builder.Build();",
       "activeLines": [
         1
       ],
-      "output": "WebApplication constructed\nRoot service provider available",
+      "output": "The WebApplication is created. It has not started listening for requests.",
       "variables": [
         {
           "name": "Application",
@@ -163,14 +225,43 @@
           "label": "Application built",
           "kind": "success"
         }
+      ],
+      "technicalTitle": "Build the WebApplication",
+      "beginnerExplanation": "We have prepared the ingredients. This step puts the configured application together. It is created, but it is not running yet.",
+      "whyItMatters": "The built application is the object we use to configure the request pipeline and start the host.",
+      "filePath": "Program.cs",
+      "relatedFiles": [
+        "Services/IStudentService.cs",
+        "Services/StudentService.cs"
+      ],
+      "codeExplanation": [
+        {
+          "line": "builder.Build()",
+          "meaning": "Creates the configured WebApplication and builds the service provider used to resolve registered services."
+        },
+        {
+          "line": "var app =",
+          "meaning": "Stores the application so we can configure it and start it."
+        }
+      ],
+      "whatHappensNext": "Next, we configure how incoming HTTP requests travel through middleware and reach an endpoint.",
+      "technicalTerms": [
+        {
+          "term": "Service provider",
+          "meaning": "The part of dependency injection that creates and supplies registered services."
+        },
+        {
+          "term": "Build",
+          "meaning": "Creates the configured application; it does not start the web server."
+        }
       ]
     },
     {
       "id": "configure-pipeline",
-      "title": "Configure middleware and map endpoints",
+      "title": "Decide how incoming requests are handled",
       "activeNode": "pipeline",
-      "explanation": "Configure the request pipeline in the intended order, then map endpoints. Middleware normally runs in registration order on the inbound request and in reverse order on the outbound response. Routing, CORS, authentication, and authorization ordering must match the application's requirements. WebApplication can add some routing behavior implicitly, but explicit routing is useful when demonstrating the pipeline.",
-      "code": "app.UseExceptionHandler(\"/error\");\napp.UseHttpsRedirection();\napp.UseRouting();\napp.UseAuthentication();\napp.UseAuthorization();\napp.MapControllers();",
+      "explanation": "Middleware components handle requests as they travel through the application. In this example, authentication and authorization run before controller endpoints. MapControllers connects controller routes to the application. Middleware order matters because each component gets a chance to inspect or handle the request.",
+      "code": "app.UseHttpsRedirection();\napp.UseAuthentication();\napp.UseAuthorization();\napp.MapControllers();",
       "activeLines": [
         1,
         2,
@@ -179,7 +270,7 @@
         5,
         6
       ],
-      "output": "Middleware pipeline configured\nController endpoints mapped",
+      "output": "The request pipeline is configured and controller endpoints are mapped.",
       "variables": [
         {
           "name": "InboundOrder",
@@ -197,18 +288,54 @@
           "label": "Pipeline and endpoints configured",
           "kind": "success"
         }
+      ],
+      "technicalTitle": "Configure middleware and map endpoints",
+      "beginnerExplanation": "Think of a request as a visitor entering an office. It may pass through checks before reaching the right department. Middleware performs those checks and other shared tasks.",
+      "whyItMatters": "The pipeline controls common request tasks such as security, error handling, HTTPS redirection, and routing.",
+      "filePath": "Program.cs",
+      "relatedFiles": [
+        "Controllers/StudentsController.cs"
+      ],
+      "codeExplanation": [
+        {
+          "line": "UseHttpsRedirection()",
+          "meaning": "Redirects eligible HTTP requests to HTTPS."
+        },
+        {
+          "line": "UseAuthentication()",
+          "meaning": "Attempts to identify the user making the request."
+        },
+        {
+          "line": "UseAuthorization()",
+          "meaning": "Checks whether the identified user is allowed to access the requested resource."
+        },
+        {
+          "line": "MapControllers()",
+          "meaning": "Makes attribute-routed controller actions available as endpoints."
+        }
+      ],
+      "whatHappensNext": "The pipeline is configured. When the host starts, the HTTP server can accept requests and pass them into this pipeline.",
+      "technicalTerms": [
+        {
+          "term": "Middleware",
+          "meaning": "A component that participates in handling an HTTP request and response."
+        },
+        {
+          "term": "Endpoint",
+          "meaning": "The application code selected to handle a particular request, such as a controller action."
+        }
       ]
     },
     {
       "id": "start-host",
-      "title": "Start the host and HTTP server",
+      "title": "Start the application",
       "activeNode": "startup",
-      "explanation": "RunAsync starts the host. The host starts registered IHostedService implementations and the configured web server. Kestrel is the common default server, but ASP.NET Core can run with other supported servers. Startup can fail if a hosted service or server fails to start.",
+      "explanation": "RunAsync starts the host. During startup, the host starts registered hosted services and the configured web server. Kestrel is commonly used as the default server. When startup succeeds, the server can accept HTTP requests. RunAsync normally remains active until the application is asked to shut down.",
       "code": "await app.RunAsync();",
       "activeLines": [
         1
       ],
-      "output": "Host startup completed\nConfigured HTTP server is accepting requests",
+      "output": "The host starts. The configured HTTP server can now accept requests.",
       "variables": [
         {
           "name": "HostState",
@@ -231,21 +358,49 @@
           "label": "Host started",
           "kind": "success"
         }
+      ],
+      "technicalTitle": "Start the host and HTTP server",
+      "beginnerExplanation": "This is the point where our API actually starts running. Before this line, we were preparing it. Now the server can listen for requests from tools such as a browser or an API client.",
+      "whyItMatters": "A configured application does not serve requests until its host is started.",
+      "filePath": "Program.cs",
+      "relatedFiles": [
+        "Workers/CleanupWorker.cs"
+      ],
+      "codeExplanation": [
+        {
+          "line": "await",
+          "meaning": "Wait asynchronously for the host to finish its run, including its eventual shutdown."
+        },
+        {
+          "line": "app.RunAsync()",
+          "meaning": "Starts the host and keeps the application running while it serves requests."
+        }
+      ],
+      "whatHappensNext": "After startup completes, the host signals that the application has started. The API is ready to receive requests.",
+      "technicalTerms": [
+        {
+          "term": "Host",
+          "meaning": "The component that controls application startup, lifetime, and shutdown."
+        },
+        {
+          "term": "Kestrel",
+          "meaning": "The cross-platform web server commonly used by ASP.NET Core."
+        }
       ]
     },
     {
       "id": "application-ready",
-      "title": "Signal that the application has started",
+      "title": "Know when the application is ready",
       "activeNode": "ready",
-      "explanation": "After the host has completed startup, IHostApplicationLifetime.ApplicationStarted is signaled. Use this notification for work that must happen after startup, not for service registration or middleware configuration.",
-      "code": "public sealed class StartupReporter(IHostApplicationLifetime lifetime)\n{\n    public void Register() =>\n        lifetime.ApplicationStarted.Register(\n            () => Console.WriteLine(\"Application started.\"));\n}",
+      "explanation": "After the host completes startup, IHostApplicationLifetime.ApplicationStarted is signalled. You can register a callback to run when this happens. The callback registration belongs in Program.cs; the notification itself is raised by the host after startup.",
+      "code": "app.Lifetime.ApplicationStarted.Register(\n    () => Console.WriteLine(\"Student Management API is ready.\"));\n\nawait app.RunAsync();",
       "activeLines": [
         1,
         3,
         4,
         5
       ],
-      "output": "ApplicationStarted notification signaled",
+      "output": "ApplicationStarted is signalled after host startup completes.",
       "variables": [
         {
           "name": "ApplicationStarted",
@@ -263,20 +418,46 @@
           "label": "Application ready",
           "kind": "success"
         }
+      ],
+      "technicalTitle": "ApplicationStarted notification",
+      "beginnerExplanation": "Starting the application and knowing that startup has finished are two different moments. This notification tells us that the application has completed startup and is ready.",
+      "whyItMatters": "Some tasks should happen only after the application has started, rather than while services and middleware are still being configured.",
+      "filePath": "Program.cs",
+      "relatedFiles": [],
+      "codeExplanation": [
+        {
+          "line": "app.Lifetime",
+          "meaning": "Provides access to notifications about the application's lifetime."
+        },
+        {
+          "line": "ApplicationStarted.Register(...)",
+          "meaning": "Registers code to run after the host has completed startup."
+        },
+        {
+          "line": "await app.RunAsync()",
+          "meaning": "Starts the host; the registered callback runs when startup completes."
+        }
+      ],
+      "whatHappensNext": "The application stays running and waits for incoming HTTP requests.",
+      "technicalTerms": [
+        {
+          "term": "ApplicationStarted",
+          "meaning": "A lifetime notification raised after the host has fully started."
+        }
       ]
     },
     {
       "id": "handle-requests",
-      "title": "Process incoming HTTP requests",
+      "title": "Follow a request to the student controller",
       "activeNode": "requests",
-      "explanation": "For each request, the server creates an HttpContext and ASP.NET Core provides request-scoped services through HttpContext.RequestServices. The request travels through middleware to a selected endpoint. The response then unwinds through the middleware pipeline in reverse order. Middleware can short-circuit and return a response without calling the next component.",
-      "code": "// Simplified request flow:\n// HTTP request -> HttpContext -> middleware -> endpoint\n// endpoint result -> response middleware -> HTTP response",
+      "explanation": "A client sends a request, for example GET /api/students. The server creates an HttpContext for that request. The request passes through the configured middleware, routing selects the matching controller action, and the controller can call IStudentService. The response then travels back through the middleware pipeline.",
+      "code": "[ApiController]\n[Route(\"api/[controller]\")]\npublic class StudentsController : ControllerBase\n{\n    private readonly IStudentService _students;\n\n    public StudentsController(IStudentService students)\n        => _students = students;\n\n    [HttpGet]\n    public IActionResult GetStudents()\n        => Ok(_students.GetAll());\n}",
       "activeLines": [
         1,
         2,
         3
       ],
-      "output": "Endpoint executed\nHTTP response written to the client",
+      "output": "GET /api/students reaches StudentsController, which calls IStudentService and returns a response.",
       "variables": [
         {
           "name": "HttpContext",
@@ -299,18 +480,57 @@
           "label": "Request completed",
           "kind": "success"
         }
+      ],
+      "technicalTitle": "Process an incoming HTTP request",
+      "beginnerExplanation": "Imagine a student list page asking the API for all students. ASP.NET Core receives that request, finds the matching controller action, and the controller asks the student service to do the work.",
+      "whyItMatters": "This is where the setup work becomes useful: a real HTTP request reaches the application code that handles it.",
+      "filePath": "Controllers/StudentsController.cs",
+      "relatedFiles": [
+        "Services/IStudentService.cs",
+        "Services/StudentService.cs",
+        "Models/Student.cs",
+        "Program.cs"
+      ],
+      "codeExplanation": [
+        {
+          "line": "[Route(\"api/[controller]\")]",
+          "meaning": "Defines the route prefix. For this controller, it becomes api/students."
+        },
+        {
+          "line": "StudentsController(IStudentService students)",
+          "meaning": "ASP.NET Core provides the registered student service through dependency injection."
+        },
+        {
+          "line": "[HttpGet]",
+          "meaning": "Marks this action as a handler for HTTP GET requests."
+        },
+        {
+          "line": "Ok(_students.GetAll())",
+          "meaning": "Calls the service and returns an HTTP 200 response containing the result."
+        }
+      ],
+      "whatHappensNext": "The controller returns a result. ASP.NET Core writes the HTTP response and sends it back to the client.",
+      "technicalTerms": [
+        {
+          "term": "HttpContext",
+          "meaning": "An object containing information about one HTTP request and its response."
+        },
+        {
+          "term": "Controller action",
+          "meaning": "A method in a controller that handles a matching HTTP request."
+        }
       ]
     },
     {
       "id": "begin-shutdown",
-      "title": "Receive a shutdown signal",
+      "title": "The application receives a shutdown request",
       "activeNode": "stopping",
-      "explanation": "A process signal, Ctrl+C, host shutdown request, or StopAsync initiates graceful shutdown. IHostApplicationLifetime.ApplicationStopping is signaled so the application can stop background work and begin cleanup. Shutdown is coordinated by the host.",
-      "code": "await app.StopAsync();",
+      "explanation": "A normal shutdown can begin when the process receives a termination signal, the user presses Ctrl+C in a console, or the host is asked to stop. The host signals ApplicationStopping so the application can begin its shutdown work. In a typical application, the host coordinates this process; developers do not need to call StopAsync manually just to stop the app.",
+      "code": "app.Lifetime.ApplicationStopping.Register(\n    () => Console.WriteLine(\"Student Management API is stopping.\"));\n\nawait app.RunAsync();",
       "activeLines": [
         1
       ],
-      "output": "Shutdown requested\nApplicationStopping notification signaled",
+      "output": "The host begins graceful shutdown and signals ApplicationStopping.",
       "variables": [
         {
           "name": "HostState",
@@ -328,14 +548,42 @@
           "label": "Graceful shutdown initiated",
           "kind": "info"
         }
+      ],
+      "technicalTitle": "ApplicationStopping notification",
+      "beginnerExplanation": "Just as an application has a starting process, it also has a stopping process. The host tells the application that shutdown is beginning so background work can prepare to stop.",
+      "whyItMatters": "Background tasks and other application components need an opportunity to stop safely.",
+      "filePath": "Program.cs",
+      "relatedFiles": [
+        "Workers/CleanupWorker.cs"
+      ],
+      "codeExplanation": [
+        {
+          "line": "ApplicationStopping.Register(...)",
+          "meaning": "Registers a callback that runs when the host begins stopping the application."
+        },
+        {
+          "line": "await app.RunAsync()",
+          "meaning": "The host remains active until a shutdown signal is received."
+        }
+      ],
+      "whatHappensNext": "The host stops the web server and asks hosted services to stop, while allowing in-flight requests to finish within the configured shutdown limits.",
+      "technicalTerms": [
+        {
+          "term": "Graceful shutdown",
+          "meaning": "An orderly stop that gives the application and its hosted services time to finish or clean up work."
+        },
+        {
+          "term": "ApplicationStopping",
+          "meaning": "A lifetime notification raised when the host begins stopping."
+        }
       ]
     },
     {
       "id": "stop-server-services",
-      "title": "Stop the server and hosted services",
+      "title": "Stop the server and background work",
       "activeNode": "stop",
-      "explanation": "The host stops the web server from accepting new requests and allows in-flight requests to complete within the configured shutdown timeout. It then stops hosted services by calling their StopAsync methods. A timeout or forced process termination can prevent all work from completing.",
-      "code": "public sealed class CleanupWorker : IHostedService\n{\n    public Task StartAsync(CancellationToken token) => Task.CompletedTask;\n\n    public Task StopAsync(CancellationToken token)\n    {\n        // Stop background work and release worker-owned resources.\n        return Task.CompletedTask;\n    }\n}",
+      "explanation": "As shutdown proceeds, the host stops the web server from accepting new requests and gives in-flight requests time to complete within the configured shutdown timeout. The host then calls StopAsync on registered hosted services. The worker's implementation belongs in its own file; its registration belongs in Program.cs.",
+      "code": "public sealed class CleanupWorker : IHostedService\n{\n    public Task StartAsync(CancellationToken token)\n        => Task.CompletedTask;\n\n    public Task StopAsync(CancellationToken token)\n    {\n        // Stop the worker's background activity here.\n        return Task.CompletedTask;\n    }\n}",
       "activeLines": [
         1,
         3,
@@ -344,7 +592,7 @@
         7,
         8
       ],
-      "output": "Server shutdown coordinated\nHosted services received StopAsync",
+      "output": "The server stops accepting new requests. Hosted services receive their stop notification.",
       "variables": [
         {
           "name": "NewRequests",
@@ -367,19 +615,51 @@
           "label": "Server and hosted services stopped",
           "kind": "success"
         }
+      ],
+      "technicalTitle": "Stop the web server and hosted services",
+      "beginnerExplanation": "The application is closing. It should not start new work. Requests that are already being handled may get a short period to finish, and background services are asked to stop.",
+      "whyItMatters": "Stopping background work in an orderly way helps avoid abandoned operations and incomplete cleanup.",
+      "filePath": "Workers/CleanupWorker.cs",
+      "relatedFiles": [
+        "Program.cs"
+      ],
+      "codeExplanation": [
+        {
+          "line": "IHostedService",
+          "meaning": "An interface for work that the application host starts and stops."
+        },
+        {
+          "line": "StartAsync(...)",
+          "meaning": "Called by the host when the application starts."
+        },
+        {
+          "line": "StopAsync(...)",
+          "meaning": "Called by the host when the application is stopping. Put the worker's orderly stop logic here."
+        }
+      ],
+      "whatHappensNext": "After hosted services have been given their stop opportunity, the host completes its shutdown and releases host-owned resources.",
+      "technicalTerms": [
+        {
+          "term": "Hosted service",
+          "meaning": "A background component whose lifetime is managed by the application host."
+        },
+        {
+          "term": "CancellationToken",
+          "meaning": "A signal that lets an operation know it should cancel or stop."
+        }
       ]
     },
     {
       "id": "dispose-host",
-      "title": "Complete shutdown and dispose resources",
+      "title": "Finish shutdown and release resources",
       "activeNode": "dispose",
-      "explanation": "After hosted services stop, the host signals IHostApplicationLifetime.ApplicationStopped and disposes the service provider and host-owned resources. Scoped and transient disposable services are disposed according to their DI scopes; request-scoped services are normally disposed when their request scope ends.",
-      "code": "await app.StopAsync();\nawait app.DisposeAsync();",
+      "explanation": "After hosted services stop, the host signals ApplicationStopped and disposes host-owned resources, including its service provider. Disposable services are cleaned up according to the dependency injection scopes that own them. For example, request-scoped services are normally disposed when their request scope ends, not all together at the very end of application shutdown.",
+      "code": "// The host completes shutdown and disposes its owned resources.\n// Disposable services are cleaned up by their owning DI scope.",
       "activeLines": [
         1,
         2
       ],
-      "output": "ApplicationStopped notification signaled\nHost resources disposed",
+      "output": "ApplicationStopped is signalled and host-owned resources are released as shutdown completes.",
       "variables": [
         {
           "name": "ApplicationStopped",
@@ -402,7 +682,73 @@
           "label": "Host shutdown completed",
           "kind": "success"
         }
+      ],
+      "technicalTitle": "Complete shutdown and dispose resources",
+      "beginnerExplanation": "The application has finished stopping. .NET now releases resources it owns, such as service instances that need cleanup. This is the final part of the normal host lifecycle.",
+      "whyItMatters": "Releasing resources helps close files, connections, and other objects cleanly instead of leaving them allocated.",
+      "filePath": "Host-managed lifecycle",
+      "relatedFiles": [
+        "Services/StudentService.cs",
+        "Workers/CleanupWorker.cs",
+        "Program.cs"
+      ],
+      "codeExplanation": [
+        {
+          "line": "Host shutdown",
+          "meaning": "The host completes the stop sequence and signals ApplicationStopped."
+        },
+        {
+          "line": "DI scope disposal",
+          "meaning": "The dependency injection container disposes services that belong to a scope when that scope ends."
+        }
+      ],
+      "whatHappensNext": "The application process exits after its shutdown work is complete, unless the process is terminated forcibly or shutdown times out.",
+      "technicalTerms": [
+        {
+          "term": "Dispose",
+          "meaning": "Release resources held by an object when they are no longer needed."
+        },
+        {
+          "term": "ApplicationStopped",
+          "meaning": "A lifetime notification raised after the host has completed its stop process."
+        }
       ]
     }
-  ]
+  ],
+  "learningProject": {
+    "name": "Student Management API",
+    "description": "A small ASP.NET Core Web API used throughout this visualizer to show where lifecycle code belongs in a real project.",
+    "projectType": "ASP.NET Core Web API",
+    "projectStructure": [
+      {
+        "path": "Program.cs",
+        "purpose": "Application setup, service registration, middleware configuration, and host startup."
+      },
+      {
+        "path": "appsettings.json",
+        "purpose": "Application configuration such as logging and connection settings."
+      },
+      {
+        "path": "Controllers/StudentsController.cs",
+        "purpose": "Receives HTTP requests for student endpoints."
+      },
+      {
+        "path": "Services/IStudentService.cs",
+        "purpose": "Defines the student operations the application can request."
+      },
+      {
+        "path": "Services/StudentService.cs",
+        "purpose": "Implements the student operations."
+      },
+      {
+        "path": "Models/Student.cs",
+        "purpose": "Represents a student in this example."
+      },
+      {
+        "path": "Workers/CleanupWorker.cs",
+        "purpose": "Demonstrates a background service managed by the host."
+      }
+    ],
+    "note": "This is a teaching example. The folders are added as the learner reaches the relevant stages; not every ASP.NET Core project must use this exact structure."
+  }
 }
