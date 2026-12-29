@@ -63,7 +63,7 @@
       "id": "create-builder",
       "title": "Create the WebApplicationBuilder",
       "activeNode": "builder",
-      "explanation": "WebApplication.CreateBuilder(args) establishes the default hosting setup, configuration sources, logging providers, environment information, content root, and the service collection. The builder is the configuration entry point; the application is not running yet.",
+      "explanation": "The application starts by creating a builder. Think of the builder as the place where we prepare the application before it starts. It loads settings, sets up logging, identifies the current environment, and gives us a place to register services. You will usually see this code near the top of Program.cs. The web server is not accepting requests yet.",
       "code": "var builder = WebApplication.CreateBuilder(args);",
       "activeLines": [
         1
@@ -97,7 +97,7 @@
       "id": "register-services",
       "title": "Register framework and application services",
       "activeNode": "services",
-      "explanation": "Register MVC, API, authentication, authorization, database contexts, application services, options, and hosted services before Build(). Lifetimes such as Singleton, Scoped, and Transient determine how the container creates and reuses service instances.",
+      "explanation": "Next, we tell ASP.NET Core which services the application will need, such as database access, controllers, and our own business services. These registrations are usually written in Program.cs using builder.Services. ASP.NET Core keeps track of how to create these objects and provide them wherever they are needed. The Singleton, Scoped, and Transient options control how long a service instance is reused.",
       "code": "builder.Services.AddControllers();\nbuilder.Services.AddAuthentication();\nbuilder.Services.AddAuthorization();\nbuilder.Services.AddScoped<IOrderService, OrderService>();\nbuilder.Services.AddHostedService<CleanupWorker>();",
       "activeLines": [
         1,
@@ -135,7 +135,7 @@
       "id": "build-app",
       "title": "Build the WebApplication host",
       "activeNode": "build",
-      "explanation": "builder.Build() creates the WebApplication and builds the dependency-injection service provider and hosting infrastructure. Service-provider validation can run depending on the environment and configuration. Building the app does not mean the server is already accepting requests.",
+      "explanation": "The Build() call takes the settings and service registrations we prepared and creates the application. You will usually find builder.Build() in Program.cs. At this point, ASP.NET Core has prepared the application and its services, but the web server has not started accepting HTTP requests yet.",
       "code": "var app = builder.Build();",
       "activeLines": [
         1
@@ -169,7 +169,7 @@
       "id": "configure-pipeline",
       "title": "Configure middleware and map endpoints",
       "activeNode": "pipeline",
-      "explanation": "Configure the request pipeline in the intended order, then map endpoints. Middleware normally runs in registration order on the inbound request and in reverse order on the outbound response. Routing, CORS, authentication, and authorization ordering must match the application's requirements. WebApplication can add some routing behavior implicitly, but explicit routing is useful when demonstrating the pipeline.",
+      "explanation": "Now we decide which steps an incoming HTTP request must pass through. These steps are called middleware. For example, the application may check CORS rules, identify the user, and check permissions before running an endpoint. The order matters: requests pass through middleware in the order it is added, and the response comes back through them in reverse order. This setup is usually in Program.cs, using calls such as UseAuthentication(), UseAuthorization(), and MapControllers().",
       "code": "app.UseExceptionHandler(\"/error\");\napp.UseHttpsRedirection();\napp.UseRouting();\napp.UseAuthentication();\napp.UseAuthorization();\napp.MapControllers();",
       "activeLines": [
         1,
@@ -203,7 +203,7 @@
       "id": "start-host",
       "title": "Start the host and HTTP server",
       "activeNode": "startup",
-      "explanation": "RunAsync starts the host. The host starts registered IHostedService implementations and the configured web server. Kestrel is the common default server, but ASP.NET Core can run with other supported servers. Startup can fail if a hosted service or server fails to start.",
+      "explanation": "The application is now told to start. Run() or RunAsync() in Program.cs starts the web host and its web server, commonly Kestrel. Any registered background services also get a chance to start. Once startup succeeds, the application can begin receiving HTTP requests.",
       "code": "await app.RunAsync();",
       "activeLines": [
         1
@@ -237,7 +237,7 @@
       "id": "application-ready",
       "title": "Signal that the application has started",
       "activeNode": "ready",
-      "explanation": "After the host has completed startup, IHostApplicationLifetime.ApplicationStarted is signaled. Use this notification for work that must happen after startup, not for service registration or middleware configuration.",
+      "explanation": "ASP.NET Core signals that startup is complete. This lets the application or a background service know that it is ready to do work that should happen only after startup. For example, a hosted service can react to this signal. The host manages this notification; the related code is commonly in Program.cs or in a hosted-service class.",
       "code": "public sealed class StartupReporter(IHostApplicationLifetime lifetime)\n{\n    public void Register() =>\n        lifetime.ApplicationStarted.Register(\n            () => Console.WriteLine(\"Application started.\"));\n}",
       "activeLines": [
         1,
@@ -269,7 +269,7 @@
       "id": "handle-requests",
       "title": "Process incoming HTTP requests",
       "activeNode": "requests",
-      "explanation": "For each request, the server creates an HttpContext and ASP.NET Core provides request-scoped services through HttpContext.RequestServices. The request travels through middleware to a selected endpoint. The response then unwinds through the middleware pipeline in reverse order. Middleware can short-circuit and return a response without calling the next component.",
+      "explanation": "When a browser or another client calls the API, the web server creates information about that request and sends it through the middleware steps configured in Program.cs. The request then reaches the matching endpoint, such as a controller action in Controllers/ or a Minimal API handler in Program.cs. That code performs the requested work and creates a response. The response travels back through the middleware steps in reverse order.",
       "code": "// Simplified request flow:\n// HTTP request -> HttpContext -> middleware -> endpoint\n// endpoint result -> response middleware -> HTTP response",
       "activeLines": [
         1,
@@ -305,7 +305,7 @@
       "id": "begin-shutdown",
       "title": "Receive a shutdown signal",
       "activeNode": "stopping",
-      "explanation": "A process signal, Ctrl+C, host shutdown request, or StopAsync initiates graceful shutdown. IHostApplicationLifetime.ApplicationStopping is signaled so the application can stop background work and begin cleanup. Shutdown is coordinated by the host.",
+      "explanation": "When the application is asked to stop—for example, when the process receives a shutdown signal—the host begins a graceful shutdown. It notifies the application that stopping has started, giving background work a chance to finish or stop safely. This notification can be handled in Program.cs or in a hosted-service class.",
       "code": "await app.StopAsync();",
       "activeLines": [
         1
@@ -334,7 +334,7 @@
       "id": "stop-server-services",
       "title": "Stop the server and hosted services",
       "activeNode": "stop",
-      "explanation": "The host stops the web server from accepting new requests and allows in-flight requests to complete within the configured shutdown timeout. It then stops hosted services by calling their StopAsync methods. A timeout or forced process termination can prevent all work from completing.",
+      "explanation": "During shutdown, the web server stops accepting new requests and gives requests already in progress some time to finish. ASP.NET Core then asks registered background services to stop by calling their StopAsync() method. If you have a class such as a BackgroundService, its shutdown work is usually written in that class.",
       "code": "public sealed class CleanupWorker : IHostedService\n{\n    public Task StartAsync(CancellationToken token) => Task.CompletedTask;\n\n    public Task StopAsync(CancellationToken token)\n    {\n        // Stop background work and release worker-owned resources.\n        return Task.CompletedTask;\n    }\n}",
       "activeLines": [
         1,
@@ -373,7 +373,7 @@
       "id": "dispose-host",
       "title": "Complete shutdown and dispose resources",
       "activeNode": "dispose",
-      "explanation": "After hosted services stop, the host signals IHostApplicationLifetime.ApplicationStopped and disposes the service provider and host-owned resources. Scoped and transient disposable services are disposed according to their DI scopes; request-scoped services are normally disposed when their request scope ends.",
+      "explanation": "After the services have stopped, the host releases the resources it owns, including services created by dependency injection. Objects that need cleanup can be disposed when their lifetime ends. For example, request-scoped services are normally cleaned up when each request finishes. This final cleanup is handled by the ASP.NET Core host.",
       "code": "await app.StopAsync();\nawait app.DisposeAsync();",
       "activeLines": [
         1,
